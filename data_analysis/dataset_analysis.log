@@ -1,5 +1,5 @@
-2026-01-12 15:33:30,557 | INFO | Dataset loaded
-2026-01-12 15:33:30,557 | INFO |    Unnamed: 0  ... n_frames
+2026-01-14 13:18:39,128 | INFO | Dataset loaded
+2026-01-14 13:18:39,129 | INFO |    Unnamed: 0  ... n_frames
 0           0  ...       49
 1           3  ...       49
 2           6  ...       49
@@ -7,13 +7,13 @@
 4          12  ...       49
 
 [5 rows x 6 columns]
-2026-01-12 15:33:30,570 | INFO | ------------------------------------------------------------
-2026-01-12 15:33:30,572 | INFO | Total volumes        : 3302
-2026-01-12 15:33:30,572 | INFO | Unique patients      : 3302
-2026-01-12 15:33:30,572 | INFO | Number of classes    : 9
-2026-01-12 15:33:30,572 | INFO | ------------------------------------------------------------
-2026-01-12 15:33:30,573 | INFO | Class distribution:
-2026-01-12 15:33:30,573 | INFO |            samples  percentage (%)
+2026-01-14 13:18:39,152 | INFO | ------------------------------------------------------------
+2026-01-14 13:18:39,154 | INFO | Total volumes        : 3302
+2026-01-14 13:18:39,154 | INFO | Unique patients      : 3302
+2026-01-14 13:18:39,154 | INFO | Number of classes    : 9
+2026-01-14 13:18:39,154 | INFO | ------------------------------------------------------------
+2026-01-14 13:18:39,156 | INFO | Class distribution:
+2026-01-14 13:18:39,156 | INFO |            samples  percentage (%)
 label                             
 cnv1            59            1.79
 cnv2            43            1.30
@@ -24,166 +24,8 @@ healthy        522           15.81
 iamd           783           23.71
 rvo            534           16.17
 stargardt       89            2.70
-2026-01-12 15:33:30,580 | INFO | ------------------------------------------------------------
-2026-01-12 15:33:30,803 | INFO | Patients per class:
-2026-01-12 15:33:30,803 | INFO | label
-cnv1          59
-cnv2          43
-cnv3         196
-dme          764
-ga           312
-healthy      522
-iamd         783
-rvo          534
-stargardt     89
-Name: FileSetId, dtype: int64
-2026-01-12 15:33:30,804 | INFO | ------------------------------------------------------------
-2026-01-12 15:33:31,039 | INFO | Slice statistics (n_frames):
-2026-01-12 15:33:31,039 | INFO |      min: 25.00
-2026-01-12 15:33:31,039 | INFO |      max: 261.00
-2026-01-12 15:33:31,039 | INFO |     mean: 87.04
-2026-01-12 15:33:31,039 | INFO |   median: 49.00
-2026-01-12 15:33:31,039 | INFO |      std: 47.30
-2026-01-12 15:33:31,039 | INFO | ------------------------------------------------------------
-2026-01-12 15:33:31,230 | INFO | Slice statistics per class:
-2026-01-12 15:33:31,231 | INFO |            min  max    mean  median    std
-label                                     
-cnv1        49  128   77.12    49.0  38.15
-cnv2        49  128   72.88    49.0  36.71
-cnv3        49  256   70.86    49.0  39.08
-dme         49  128   81.95    49.0  38.95
-ga          31  200   69.16    49.0  47.14
-healthy     49  128   76.85    49.0  37.78
-iamd        34  128   96.68   128.0  35.53
-rvo         33  261  118.22    97.0  64.89
-stargardt   25   49   30.45    25.0   7.97
-2026-01-12 15:33:31,238 | INFO | ------------------------------------------------------------
-2026-01-12 15:33:31,534 | INFO | Sanity checks:
-2026-01-12 15:33:31,534 | INFO | - Expected ~4766 volumes → found 3302
-2026-01-12 15:33:31,534 | INFO | - Expected ~4711 patients → found 3302
-2026-01-12 15:33:31,534 | INFO | - Slice range expected [25, 261] → found [25, 261]
-2026-01-12 15:33:31,534 | INFO | - Average slices expected ~81 → found 87.04
-2026-01-12 15:34:52,833 | INFO | Dataset loaded
-2026-01-12 15:34:52,833 | INFO |    Unnamed: 0  ... n_frames
-0           0  ...       49
-1           3  ...       49
-2           6  ...       49
-3           9  ...       49
-4          12  ...       49
-
-[5 rows x 6 columns]
-2026-01-12 15:34:52,840 | INFO | ------------------------------------------------------------
-2026-01-12 15:34:52,841 | INFO | Total volumes        : 3302
-2026-01-12 15:34:52,841 | INFO | Unique patients      : 3302
-2026-01-12 15:34:52,841 | INFO | Number of classes    : 9
-2026-01-12 15:34:52,841 | INFO | ------------------------------------------------------------
-2026-01-12 15:34:52,842 | INFO | Class distribution:
-2026-01-12 15:34:52,842 | INFO |            samples  percentage (%)
-label                             
-cnv1            59            1.79
-cnv2            43            1.30
-cnv3           196            5.94
-dme            764           23.14
-ga             312            9.45
-healthy        522           15.81
-iamd           783           23.71
-rvo            534           16.17
-stargardt       89            2.70
-2026-01-12 15:34:52,846 | INFO | ------------------------------------------------------------
-2026-01-12 15:34:53,071 | INFO | Patients per class:
-2026-01-12 15:34:53,071 | INFO | label
-cnv1          59
-cnv2          43
-cnv3         196
-dme          764
-ga           312
-healthy      522
-iamd         783
-rvo          534
-stargardt     89
-Name: FileSetId, dtype: int64
-2026-01-12 15:34:53,072 | INFO | ------------------------------------------------------------
-2026-01-12 15:34:53,242 | INFO | Slice statistics (n_frames):
-2026-01-12 15:34:53,242 | INFO |      min: 25.00
-2026-01-12 15:34:53,242 | INFO |      max: 261.00
-2026-01-12 15:34:53,242 | INFO |     mean: 87.04
-2026-01-12 15:34:53,242 | INFO |   median: 49.00
-2026-01-12 15:34:53,242 | INFO |      std: 47.30
-2026-01-12 15:34:53,242 | INFO | ------------------------------------------------------------
-2026-01-12 15:34:53,375 | INFO | Slice statistics per class:
-2026-01-12 15:34:53,375 | INFO |            min  max    mean  median    std
-label                                     
-cnv1        49  128   77.12    49.0  38.15
-cnv2        49  128   72.88    49.0  36.71
-cnv3        49  256   70.86    49.0  39.08
-dme         49  128   81.95    49.0  38.95
-ga          31  200   69.16    49.0  47.14
-healthy     49  128   76.85    49.0  37.78
-iamd        34  128   96.68   128.0  35.53
-rvo         33  261  118.22    97.0  64.89
-stargardt   25   49   30.45    25.0   7.97
-2026-01-12 15:34:53,381 | INFO | ------------------------------------------------------------
-2026-01-12 15:34:53,676 | INFO | Sanity checks:
-2026-01-12 15:34:53,676 | INFO | - Expected ~4766 volumes → found 3302
-2026-01-12 15:34:53,676 | INFO | - Expected ~4711 patients → found 3302
-2026-01-12 15:34:53,676 | INFO | - Slice range expected [25, 261] → found [25, 261]
-2026-01-12 15:34:53,676 | INFO | - Average slices expected ~81 → found 87.04
-2026-01-12 15:34:53,687 | INFO | Saved outputs to: ./data_analysis
-2026-01-12 15:52:23,514 | INFO | Dataset loaded
-2026-01-12 15:52:23,514 | INFO |    Unnamed: 0  ... n_frames
-0           0  ...       49
-1           3  ...       49
-2           6  ...       49
-3           9  ...       49
-4          12  ...       49
-
-[5 rows x 6 columns]
-2026-01-12 15:52:23,521 | INFO | ------------------------------------------------------------
-2026-01-12 15:52:23,522 | INFO | Total volumes        : 3302
-2026-01-12 15:52:23,522 | INFO | Unique patients      : 3302
-2026-01-12 15:52:23,522 | INFO | Number of classes    : 9
-2026-01-12 15:52:23,522 | INFO | ------------------------------------------------------------
-2026-01-12 15:52:23,523 | INFO | Class distribution:
-2026-01-12 15:52:23,523 | INFO |            samples  percentage (%)
-label                             
-cnv1            59            1.79
-cnv2            43            1.30
-cnv3           196            5.94
-dme            764           23.14
-ga             312            9.45
-healthy        522           15.81
-iamd           783           23.71
-rvo            534           16.17
-stargardt       89            2.70
-2026-01-12 15:52:23,527 | INFO | ------------------------------------------------------------
-2026-01-12 15:53:38,730 | INFO | Dataset loaded
-2026-01-12 15:53:38,730 | INFO |    Unnamed: 0  ... n_frames
-0           0  ...       49
-1           3  ...       49
-2           6  ...       49
-3           9  ...       49
-4          12  ...       49
-
-[5 rows x 6 columns]
-2026-01-12 15:53:38,738 | INFO | ------------------------------------------------------------
-2026-01-12 15:53:38,738 | INFO | Total volumes        : 3302
-2026-01-12 15:53:38,738 | INFO | Unique patients      : 3302
-2026-01-12 15:53:38,739 | INFO | Number of classes    : 9
-2026-01-12 15:53:38,739 | INFO | ------------------------------------------------------------
-2026-01-12 15:53:38,739 | INFO | Class distribution:
-2026-01-12 15:53:38,739 | INFO |            samples  percentage (%)
-label                             
-cnv1            59            1.79
-cnv2            43            1.30
-cnv3           196            5.94
-dme            764           23.14
-ga             312            9.45
-healthy        522           15.81
-iamd           783           23.71
-rvo            534           16.17
-stargardt       89            2.70
-2026-01-12 15:53:38,743 | INFO | ------------------------------------------------------------
-2026-01-12 15:53:38,745 | INFO | Dataset distribution (counts): 
+2026-01-14 13:18:39,164 | INFO | ------------------------------------------------------------
+2026-01-14 13:18:39,168 | INFO | Dataset distribution (counts): 
  dataset_name
 OPTDATAHARBOR                437
 OPTDATADRCR                  422
@@ -205,7 +47,7 @@ OPTDATAOCTAVECIRR              2
 OPTDATAOCTAVESPEC              1
 OPTDATAOCTAVENIDEK             1
 Name: count, dtype: int64
-2026-01-12 15:53:38,745 | INFO | Dataset distribution (percentage %): 
+2026-01-14 13:18:39,169 | INFO | Dataset distribution (percentage %): 
  dataset_name
 OPTDATAHARBOR                13.23
 OPTDATADRCR                  12.78
@@ -227,8 +69,8 @@ OPTDATAOCTAVECIRR             0.06
 OPTDATAOCTAVESPEC             0.03
 OPTDATAOCTAVENIDEK            0.03
 Name: count, dtype: float64
-2026-01-12 15:53:39,129 | INFO | Patients per class:
-2026-01-12 15:53:39,129 | INFO | label
+2026-01-14 13:18:40,417 | INFO | Patients per class:
+2026-01-14 13:18:40,417 | INFO | label
 cnv1          59
 cnv2          43
 cnv3         196
@@ -239,16 +81,16 @@ iamd         783
 rvo          534
 stargardt     89
 Name: FileSetId, dtype: int64
-2026-01-12 15:53:39,130 | INFO | ------------------------------------------------------------
-2026-01-12 15:53:39,595 | INFO | Slice statistics (n_frames):
-2026-01-12 15:53:39,595 | INFO |      min: 25.00
-2026-01-12 15:53:39,595 | INFO |      max: 261.00
-2026-01-12 15:53:39,595 | INFO |     mean: 87.04
-2026-01-12 15:53:39,595 | INFO |   median: 49.00
-2026-01-12 15:53:39,595 | INFO |      std: 47.30
-2026-01-12 15:53:39,595 | INFO | ------------------------------------------------------------
-2026-01-12 15:53:39,738 | INFO | Slice statistics per class:
-2026-01-12 15:53:39,738 | INFO |            min  max    mean  median    std
+2026-01-14 13:18:40,419 | INFO | ------------------------------------------------------------
+2026-01-14 13:18:40,744 | INFO | Slice statistics (n_frames):
+2026-01-14 13:18:40,744 | INFO |      min: 25.00
+2026-01-14 13:18:40,744 | INFO |      max: 261.00
+2026-01-14 13:18:40,744 | INFO |     mean: 87.04
+2026-01-14 13:18:40,745 | INFO |   median: 49.00
+2026-01-14 13:18:40,745 | INFO |      std: 47.30
+2026-01-14 13:18:40,745 | INFO | ------------------------------------------------------------
+2026-01-14 13:18:41,094 | INFO | Slice statistics per class:
+2026-01-14 13:18:41,094 | INFO |            min  max    mean  median    std
 label                                     
 cnv1        49  128   77.12    49.0  38.15
 cnv2        49  128   72.88    49.0  36.71
@@ -259,230 +101,10 @@ healthy     49  128   76.85    49.0  37.78
 iamd        34  128   96.68   128.0  35.53
 rvo         33  261  118.22    97.0  64.89
 stargardt   25   49   30.45    25.0   7.97
-2026-01-12 15:53:39,745 | INFO | ------------------------------------------------------------
-2026-01-12 15:53:40,034 | INFO | Sanity checks:
-2026-01-12 15:53:40,034 | INFO | - Expected ~4766 volumes → found 3302
-2026-01-12 15:53:40,034 | INFO | - Expected ~4711 patients → found 3302
-2026-01-12 15:53:40,034 | INFO | - Slice range expected [25, 261] → found [25, 261]
-2026-01-12 15:53:40,034 | INFO | - Average slices expected ~81 → found 87.04
-2026-01-12 15:53:40,046 | INFO | Saved outputs to: ./data_analysis
-2026-01-12 15:54:34,922 | INFO | Dataset loaded
-2026-01-12 15:54:34,922 | INFO |    Unnamed: 0  ... n_frames
-0           0  ...       49
-1           3  ...       49
-2           6  ...       49
-3           9  ...       49
-4          12  ...       49
-
-[5 rows x 6 columns]
-2026-01-12 15:54:34,929 | INFO | ------------------------------------------------------------
-2026-01-12 15:54:34,930 | INFO | Total volumes        : 3302
-2026-01-12 15:54:34,930 | INFO | Unique patients      : 3302
-2026-01-12 15:54:34,930 | INFO | Number of classes    : 9
-2026-01-12 15:54:34,930 | INFO | ------------------------------------------------------------
-2026-01-12 15:54:34,931 | INFO | Class distribution:
-2026-01-12 15:54:34,931 | INFO |            samples  percentage (%)
-label                             
-cnv1            59            1.79
-cnv2            43            1.30
-cnv3           196            5.94
-dme            764           23.14
-ga             312            9.45
-healthy        522           15.81
-iamd           783           23.71
-rvo            534           16.17
-stargardt       89            2.70
-2026-01-12 15:54:34,934 | INFO | ------------------------------------------------------------
-2026-01-12 15:54:34,936 | INFO | Dataset distribution (counts): 
- dataset_name
-OPTDATAHARBOR                437
-OPTDATADRCR                  422
-NORMATIVE_AGING              396
-OPTDATAVIVID                 312
-OPTDATA2                     280
-OPTDATAMELBOURNE             215
-OPTDATAHAWK                  207
-OPTDATA_FILLY                199
-OPTDATA3                     178
-OPTDATA_VSC_DryAMD2          174
-OPTDATA12                    163
-OPTDATABCSPEC                132
-OPTDATASTARGARDTDISTROPHY     89
-OPTDATA_FLAME                 83
-OPTDATABCTOP                   6
-OPTDATABCCIRR                  5
-OPTDATAOCTAVECIRR              2
-OPTDATAOCTAVESPEC              1
-OPTDATAOCTAVENIDEK             1
-Name: count, dtype: int64
-2026-01-12 15:54:34,937 | INFO | Dataset distribution (percentage %): 
- dataset_name
-OPTDATAHARBOR                13.23
-OPTDATADRCR                  12.78
-NORMATIVE_AGING              11.99
-OPTDATAVIVID                  9.45
-OPTDATA2                      8.48
-OPTDATAMELBOURNE              6.51
-OPTDATAHAWK                   6.27
-OPTDATA_FILLY                 6.03
-OPTDATA3                      5.39
-OPTDATA_VSC_DryAMD2           5.27
-OPTDATA12                     4.94
-OPTDATABCSPEC                 4.00
-OPTDATASTARGARDTDISTROPHY     2.70
-OPTDATA_FLAME                 2.51
-OPTDATABCTOP                  0.18
-OPTDATABCCIRR                 0.15
-OPTDATAOCTAVECIRR             0.06
-OPTDATAOCTAVESPEC             0.03
-OPTDATAOCTAVENIDEK            0.03
-Name: count, dtype: float64
-2026-01-12 15:54:35,715 | INFO | Patients per class:
-2026-01-12 15:54:35,715 | INFO | label
-cnv1          59
-cnv2          43
-cnv3         196
-dme          764
-ga           312
-healthy      522
-iamd         783
-rvo          534
-stargardt     89
-Name: FileSetId, dtype: int64
-2026-01-12 15:54:35,716 | INFO | ------------------------------------------------------------
-2026-01-12 15:54:35,887 | INFO | Slice statistics (n_frames):
-2026-01-12 15:54:35,887 | INFO |      min: 25.00
-2026-01-12 15:54:35,887 | INFO |      max: 261.00
-2026-01-12 15:54:35,887 | INFO |     mean: 87.04
-2026-01-12 15:54:35,887 | INFO |   median: 49.00
-2026-01-12 15:54:35,887 | INFO |      std: 47.30
-2026-01-12 15:54:35,887 | INFO | ------------------------------------------------------------
-2026-01-12 15:54:36,414 | INFO | Slice statistics per class:
-2026-01-12 15:54:36,414 | INFO |            min  max    mean  median    std
-label                                     
-cnv1        49  128   77.12    49.0  38.15
-cnv2        49  128   72.88    49.0  36.71
-cnv3        49  256   70.86    49.0  39.08
-dme         49  128   81.95    49.0  38.95
-ga          31  200   69.16    49.0  47.14
-healthy     49  128   76.85    49.0  37.78
-iamd        34  128   96.68   128.0  35.53
-rvo         33  261  118.22    97.0  64.89
-stargardt   25   49   30.45    25.0   7.97
-2026-01-12 15:54:36,421 | INFO | ------------------------------------------------------------
-2026-01-12 15:54:36,848 | INFO | Sanity checks:
-2026-01-12 15:54:36,848 | INFO | - Expected ~4766 volumes → found 3302
-2026-01-12 15:54:36,848 | INFO | - Expected ~4711 patients → found 3302
-2026-01-12 15:54:36,848 | INFO | - Slice range expected [25, 261] → found [25, 261]
-2026-01-12 15:54:36,848 | INFO | - Average slices expected ~81 → found 87.04
-2026-01-12 15:54:36,883 | INFO | Saved outputs to: ./data_analysis
-2026-01-12 15:57:01,078 | INFO | Dataset loaded
-2026-01-12 15:57:01,079 | INFO |    Unnamed: 0  ... n_frames
-0           0  ...       49
-1           3  ...       49
-2           6  ...       49
-3           9  ...       49
-4          12  ...       49
-
-[5 rows x 6 columns]
-2026-01-12 15:57:01,086 | INFO | ------------------------------------------------------------
-2026-01-12 15:57:01,086 | INFO | Total volumes        : 3302
-2026-01-12 15:57:01,087 | INFO | Unique patients      : 3302
-2026-01-12 15:57:01,087 | INFO | Number of classes    : 9
-2026-01-12 15:57:01,087 | INFO | ------------------------------------------------------------
-2026-01-12 15:57:01,087 | INFO | Class distribution:
-2026-01-12 15:57:01,087 | INFO |            samples  percentage (%)
-label                             
-cnv1            59            1.79
-cnv2            43            1.30
-cnv3           196            5.94
-dme            764           23.14
-ga             312            9.45
-healthy        522           15.81
-iamd           783           23.71
-rvo            534           16.17
-stargardt       89            2.70
-2026-01-12 15:57:01,091 | INFO | ------------------------------------------------------------
-2026-01-12 15:57:01,093 | INFO | Dataset distribution (counts): 
- dataset_name
-OPTDATAHARBOR                437
-OPTDATADRCR                  422
-NORMATIVE_AGING              396
-OPTDATAVIVID                 312
-OPTDATA2                     280
-OPTDATAMELBOURNE             215
-OPTDATAHAWK                  207
-OPTDATA_FILLY                199
-OPTDATA3                     178
-OPTDATA_VSC_DryAMD2          174
-OPTDATA12                    163
-OPTDATABCSPEC                132
-OPTDATASTARGARDTDISTROPHY     89
-OPTDATA_FLAME                 83
-OPTDATABCTOP                   6
-OPTDATABCCIRR                  5
-OPTDATAOCTAVECIRR              2
-OPTDATAOCTAVESPEC              1
-OPTDATAOCTAVENIDEK             1
-Name: count, dtype: int64
-2026-01-12 15:57:01,093 | INFO | Dataset distribution (percentage %): 
- dataset_name
-OPTDATAHARBOR                13.23
-OPTDATADRCR                  12.78
-NORMATIVE_AGING              11.99
-OPTDATAVIVID                  9.45
-OPTDATA2                      8.48
-OPTDATAMELBOURNE              6.51
-OPTDATAHAWK                   6.27
-OPTDATA_FILLY                 6.03
-OPTDATA3                      5.39
-OPTDATA_VSC_DryAMD2           5.27
-OPTDATA12                     4.94
-OPTDATABCSPEC                 4.00
-OPTDATASTARGARDTDISTROPHY     2.70
-OPTDATA_FLAME                 2.51
-OPTDATABCTOP                  0.18
-OPTDATABCCIRR                 0.15
-OPTDATAOCTAVECIRR             0.06
-OPTDATAOCTAVESPEC             0.03
-OPTDATAOCTAVENIDEK            0.03
-Name: count, dtype: float64
-2026-01-12 15:57:01,547 | INFO | Patients per class:
-2026-01-12 15:57:01,547 | INFO | label
-cnv1          59
-cnv2          43
-cnv3         196
-dme          764
-ga           312
-healthy      522
-iamd         783
-rvo          534
-stargardt     89
-Name: FileSetId, dtype: int64
-2026-01-12 15:57:01,547 | INFO | ------------------------------------------------------------
-2026-01-12 15:57:01,692 | INFO | Slice statistics (n_frames):
-2026-01-12 15:57:01,692 | INFO |      min: 25.00
-2026-01-12 15:57:01,692 | INFO |      max: 261.00
-2026-01-12 15:57:01,692 | INFO |     mean: 87.04
-2026-01-12 15:57:01,692 | INFO |   median: 49.00
-2026-01-12 15:57:01,692 | INFO |      std: 47.30
-2026-01-12 15:57:01,692 | INFO | ------------------------------------------------------------
-2026-01-12 15:57:01,824 | INFO | Slice statistics per class:
-2026-01-12 15:57:01,824 | INFO |            min  max    mean  median    std
-label                                     
-cnv1        49  128   77.12    49.0  38.15
-cnv2        49  128   72.88    49.0  36.71
-cnv3        49  256   70.86    49.0  39.08
-dme         49  128   81.95    49.0  38.95
-ga          31  200   69.16    49.0  47.14
-healthy     49  128   76.85    49.0  37.78
-iamd        34  128   96.68   128.0  35.53
-rvo         33  261  118.22    97.0  64.89
-stargardt   25   49   30.45    25.0   7.97
-2026-01-12 15:57:01,830 | INFO | ------------------------------------------------------------
-2026-01-12 15:57:02,114 | INFO | Sanity checks:
-2026-01-12 15:57:02,114 | INFO | - Expected ~4766 volumes → found 3302
-2026-01-12 15:57:02,114 | INFO | - Expected ~4711 patients → found 3302
-2026-01-12 15:57:02,114 | INFO | - Slice range expected [25, 261] → found [25, 261]
-2026-01-12 15:57:02,114 | INFO | - Average slices expected ~81 → found 87.04
-2026-01-12 15:57:02,128 | INFO | Saved outputs to: ./data_analysis
+2026-01-14 13:18:41,111 | INFO | ------------------------------------------------------------
+2026-01-14 13:18:41,828 | INFO | Sanity checks:
+2026-01-14 13:18:41,828 | INFO | - Expected ~4766 volumes → found 3302
+2026-01-14 13:18:41,828 | INFO | - Expected ~4711 patients → found 3302
+2026-01-14 13:18:41,828 | INFO | - Slice range expected [25, 261] → found [25, 261]
+2026-01-14 13:18:41,829 | INFO | - Average slices expected ~81 → found 87.04
+2026-01-14 13:18:41,891 | INFO | Saved outputs to: ./data_analysis
