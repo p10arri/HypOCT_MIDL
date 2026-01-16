@@ -29,6 +29,9 @@ logging.info("Dataset loaded successfully")
 logging.info(df.head())
 logging.info("-" * 80)
 
+# Find columns with no empty values
+full_columns = df.columns[df.notna().all()].tolist()
+logging.info(f"Columns with all entries filled: {full_columns}")
 
 # Basic dataset statistics
 n_images = len(df)
