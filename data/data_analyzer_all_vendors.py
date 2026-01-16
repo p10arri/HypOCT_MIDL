@@ -7,14 +7,14 @@ import sys
 
 
 # Paths
-OUT_DIR = "./data_analysis"
+OUT_DIR = "./data_analysis/all_vendors"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 CSV_PATH = "data/.private/OPTIMA_15abr_all_vendors_central_bscans_nocompression_cnvtypes_filtered_9_classes_nodup.csv"
 
 # Logging
 
-LOG_PATH = os.path.join(OUT_DIR, "dataset_analysis.log")
+LOG_PATH = os.path.join(OUT_DIR, "dataset_analysis_all_vendors.log")
 
 logging.basicConfig(
     level=logging.INFO,
