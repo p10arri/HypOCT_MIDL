@@ -1,5 +1,5 @@
-2026-01-16 15:41:58,096 | INFO | Dataset loaded successfully
-2026-01-16 15:41:58,096 | INFO |    SourceId    ScanId                                          FileSetId      Study  ... Pseudodrusen_Visible SRF_Visible bscanId                                              volId
+2026-01-16 17:20:43,954 | INFO | Dataset loaded successfully
+2026-01-16 17:20:43,954 | INFO |    SourceId    ScanId                                          FileSetId      Study  ... Pseudodrusen_Visible SRF_Visible bscanId                                              volId
 0  623149.0  542407.0  52172932-25-ATDDYDAAVAAQAGAMAECAEJASE+BILAUVFJ...  Melbourne  ...                  NaN         NaN     0.0  D:\Optima_data\Central_bscans_nocompression\me...
 1  624673.0  543931.0  52172932-25-ASZDVDAWMAACAIAAAKAAAFAKE+BJFDOANW...  Melbourne  ...                  NaN         NaN     0.0  D:\Optima_data\Central_bscans_nocompression\me...
 2  624321.0  543579.0  105523332-25-VWGASATAAGKEAXJAAXMAFAGEA+XKNNONV...  Melbourne  ...                  NaN         NaN     0.0  D:\Optima_data\Central_bscans_nocompression\me...
@@ -7,14 +7,14 @@
 4  623161.0  542419.0  105523332-25-GAXAVAZQASSGAXIAYXADXAKAA+XEBIQXX...  Melbourne  ...                  NaN         NaN     0.0  D:\Optima_data\Central_bscans_nocompression\me...
 
 [5 rows x 52 columns]
-2026-01-16 15:41:58,151 | INFO | --------------------------------------------------------------------------------
-2026-01-16 15:41:58,153 | INFO | Total images (B-scans) : 5386
-2026-01-16 15:41:58,153 | INFO | Unique patients       : 4368
-2026-01-16 15:41:58,153 | INFO | Unique volumes        : 5287
-2026-01-16 15:41:58,153 | INFO | Number of classes     : 8
-2026-01-16 15:41:58,153 | INFO | --------------------------------------------------------------------------------
-2026-01-16 15:41:58,154 | INFO | Class distribution (image-level):
-2026-01-16 15:41:58,154 | INFO |            samples  percentage (%)
+2026-01-16 17:20:44,001 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:20:44,002 | INFO | Total images (B-scans) : 5386
+2026-01-16 17:20:44,002 | INFO | Unique patients       : 2676
+2026-01-16 17:20:44,003 | INFO | Unique volumes        : 5287
+2026-01-16 17:20:44,003 | INFO | Number of classes     : 8
+2026-01-16 17:20:44,003 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:20:44,004 | INFO | Class distribution (image-level):
+2026-01-16 17:20:44,004 | INFO |            samples  percentage (%)
 Class                             
 csc             45            0.84
 dme           1091           20.26
@@ -24,9 +24,9 @@ iamd          1099           20.40
 namd          1062           19.72
 rvo            763           14.17
 stargardt       99            1.84
-2026-01-16 15:41:58,158 | INFO | --------------------------------------------------------------------------------
-2026-01-16 15:41:58,159 | INFO | Dataset (site) distribution:
-2026-01-16 15:41:58,159 | INFO |            samples  percentage (%)
+2026-01-16 17:20:44,008 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:20:44,008 | INFO | Dataset (site) distribution:
+2026-01-16 17:20:44,009 | INFO |            samples  percentage (%)
 Site                              
 Novartis       705           13.09
 UNKNOWN        622           11.55
@@ -41,9 +41,9 @@ DRCR110          1            0.02
 DRCR230          1            0.02
 
 [258 rows x 2 columns]
-2026-01-16 15:41:58,165 | INFO | --------------------------------------------------------------------------------
-2026-01-16 15:41:59,954 | INFO | Volumes per class:
-2026-01-16 15:41:59,954 | INFO | Class
+2026-01-16 17:20:44,014 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:20:45,592 | INFO | Volumes per class:
+2026-01-16 17:20:45,592 | INFO | Class
 csc            45
 dme          1091
 ga            482
@@ -53,9 +53,9 @@ namd         1062
 rvo           763
 stargardt       0
 Name: volId, dtype: int64
-2026-01-16 15:41:59,955 | INFO | --------------------------------------------------------------------------------
-2026-01-16 15:42:00,341 | INFO | Patients per class:
-2026-01-16 15:42:00,341 | INFO | Class
+2026-01-16 17:20:45,593 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:20:45,939 | INFO | Patients per class:
+2026-01-16 17:20:45,939 | INFO | Class
 csc            44
 dme          1081
 ga            348
@@ -65,16 +65,16 @@ namd         1048
 rvo           763
 stargardt      55
 Name: PatientId, dtype: int64
-2026-01-16 15:42:00,341 | INFO | --------------------------------------------------------------------------------
-2026-01-16 15:42:00,765 | INFO | B-scan statistics (NrBScans):
-2026-01-16 15:42:00,765 | INFO |      min: 19.00
-2026-01-16 15:42:00,765 | INFO |      max: 261.00
-2026-01-16 15:42:00,765 | INFO |     mean: 86.82
-2026-01-16 15:42:00,765 | INFO |   median: 49.00
-2026-01-16 15:42:00,765 | INFO |      std: 46.03
-2026-01-16 15:42:00,765 | INFO | --------------------------------------------------------------------------------
-2026-01-16 15:42:01,323 | INFO | B-scan statistics per class:
-2026-01-16 15:42:01,323 | INFO |            min  max    mean  median    std
+2026-01-16 17:20:45,940 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:20:46,131 | INFO | B-scan statistics (NrBScans):
+2026-01-16 17:20:46,131 | INFO |      min: 19.00
+2026-01-16 17:20:46,131 | INFO |      max: 261.00
+2026-01-16 17:20:46,131 | INFO |     mean: 86.82
+2026-01-16 17:20:46,131 | INFO |   median: 49.00
+2026-01-16 17:20:46,131 | INFO |      std: 46.03
+2026-01-16 17:20:46,131 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:20:46,287 | INFO | B-scan statistics per class:
+2026-01-16 17:20:46,287 | INFO |            min  max    mean  median    std
 Class                                     
 csc         46   61   49.20    49.0   1.85
 dme         31  128   84.19    49.0  39.27
@@ -84,12 +84,107 @@ iamd        31  128   96.71   128.0  35.76
 namd        31  200   76.06    49.0  36.35
 rvo         25  261  117.89    97.0  64.45
 stargardt   19   49   31.79    31.0   8.93
-2026-01-16 15:42:01,331 | INFO | --------------------------------------------------------------------------------
-2026-01-16 15:42:01,560 | INFO | Sanity checks:
-2026-01-16 15:42:01,561 | INFO | - Total images           : 5386
-2026-01-16 15:42:01,561 | INFO | - Unique volumes         : 5287
-2026-01-16 15:42:01,561 | INFO | - Unique patients        : 4368
-2026-01-16 15:42:01,561 | INFO | - B-scan range           : [19, 261]
-2026-01-16 15:42:01,561 | INFO | - Average B-scans/volume : 86.82
-2026-01-16 15:42:01,561 | INFO | --------------------------------------------------------------------------------
-2026-01-16 15:42:01,612 | INFO | All outputs saved to: ./data_analysis/fulldataset
+2026-01-16 17:20:46,295 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:20:46,559 | INFO | Sanity checks:
+2026-01-16 17:20:46,560 | INFO | - Total images           : 5386
+2026-01-16 17:20:46,560 | INFO | - Unique volumes         : 5287
+2026-01-16 17:20:46,560 | INFO | - Unique patients        : 2676
+2026-01-16 17:20:46,560 | INFO | - B-scan range           : [19, 261]
+2026-01-16 17:20:46,560 | INFO | - Average B-scans/volume : 86.82
+2026-01-16 17:20:46,560 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:20:46,894 | INFO | All outputs saved to: ./data_analysis/fulldataset
+2026-01-16 17:21:10,210 | INFO | Dataset loaded successfully
+2026-01-16 17:21:10,211 | INFO |    SourceId    ScanId                                          FileSetId      Study  ... Pseudodrusen_Visible SRF_Visible bscanId                                              volId
+0  623149.0  542407.0  52172932-25-ATDDYDAAVAAQAGAMAECAEJASE+BILAUVFJ...  Melbourne  ...                  NaN         NaN     0.0  D:\Optima_data\Central_bscans_nocompression\me...
+1  624673.0  543931.0  52172932-25-ASZDVDAWMAACAIAAAKAAAFAKE+BJFDOANW...  Melbourne  ...                  NaN         NaN     0.0  D:\Optima_data\Central_bscans_nocompression\me...
+2  624321.0  543579.0  105523332-25-VWGASATAAGKEAXJAAXMAFAGEA+XKNNONV...  Melbourne  ...                  NaN         NaN     0.0  D:\Optima_data\Central_bscans_nocompression\me...
+3  624322.0  543580.0  105523332-25-LLEAKAOEAYAGAEIASXMYEAHMA+XEPOUNT...  Melbourne  ...                  NaN         NaN     0.0  D:\Optima_data\Central_bscans_nocompression\me...
+4  623161.0  542419.0  105523332-25-GAXAVAZQASSGAXIAYXADXAKAA+XEBIQXX...  Melbourne  ...                  NaN         NaN     0.0  D:\Optima_data\Central_bscans_nocompression\me...
+
+[5 rows x 52 columns]
+2026-01-16 17:21:10,259 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:21:10,260 | INFO | Total images (B-scans) : 5386
+2026-01-16 17:21:10,260 | INFO | Unique patients       : 2676
+2026-01-16 17:21:10,260 | INFO | Unique volumes        : 5287
+2026-01-16 17:21:10,260 | INFO | Number of classes     : 8
+2026-01-16 17:21:10,260 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:21:10,261 | INFO | Class distribution (image-level):
+2026-01-16 17:21:10,261 | INFO |            samples  percentage (%)
+Class                             
+csc             45            0.84
+dme           1091           20.26
+ga             482            8.95
+healthy        745           13.83
+iamd          1099           20.40
+namd          1062           19.72
+rvo            763           14.17
+stargardt       99            1.84
+2026-01-16 17:21:10,265 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:21:10,266 | INFO | Dataset (site) distribution:
+2026-01-16 17:21:10,266 | INFO |            samples  percentage (%)
+Site                              
+Novartis       705           13.09
+UNKNOWN        622           11.55
+Apellis        294            5.46
+Melbourne      292            5.42
+VSC            260            4.83
+...            ...             ...
+JP10125          1            0.02
+GR12234          1            0.02
+DK10092          1            0.02
+DRCR110          1            0.02
+DRCR230          1            0.02
+
+[258 rows x 2 columns]
+2026-01-16 17:21:10,272 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:21:12,032 | INFO | Volumes per class:
+2026-01-16 17:21:12,033 | INFO | Class
+csc            45
+dme          1091
+ga            482
+healthy       745
+iamd         1099
+namd         1062
+rvo           763
+stargardt       0
+Name: volId, dtype: int64
+2026-01-16 17:21:12,033 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:21:12,392 | INFO | Patients per class:
+2026-01-16 17:21:12,392 | INFO | Class
+csc            44
+dme          1081
+ga            348
+healthy       489
+iamd          840
+namd         1048
+rvo           763
+stargardt      55
+Name: PatientId, dtype: int64
+2026-01-16 17:21:12,392 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:21:12,658 | INFO | B-scan statistics (NrBScans):
+2026-01-16 17:21:12,658 | INFO |      min: 19.00
+2026-01-16 17:21:12,658 | INFO |      max: 261.00
+2026-01-16 17:21:12,658 | INFO |     mean: 86.82
+2026-01-16 17:21:12,658 | INFO |   median: 49.00
+2026-01-16 17:21:12,658 | INFO |      std: 46.03
+2026-01-16 17:21:12,658 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:21:12,842 | INFO | B-scan statistics per class:
+2026-01-16 17:21:12,842 | INFO |            min  max    mean  median    std
+Class                                     
+csc         46   61   49.20    49.0   1.85
+dme         31  128   84.19    49.0  39.27
+ga          31  200   73.57    49.0  49.73
+healthy     49  128   77.74    49.0  38.03
+iamd        31  128   96.71   128.0  35.76
+namd        31  200   76.06    49.0  36.35
+rvo         25  261  117.89    97.0  64.45
+stargardt   19   49   31.79    31.0   8.93
+2026-01-16 17:21:12,850 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:21:13,054 | INFO | Sanity checks:
+2026-01-16 17:21:13,055 | INFO | - Total images           : 5386
+2026-01-16 17:21:13,055 | INFO | - Unique volumes         : 5287
+2026-01-16 17:21:13,055 | INFO | - Unique patients        : 2676
+2026-01-16 17:21:13,055 | INFO | - B-scan range           : [19, 261]
+2026-01-16 17:21:13,055 | INFO | - Average B-scans/volume : 86.82
+2026-01-16 17:21:13,055 | INFO | --------------------------------------------------------------------------------
+2026-01-16 17:21:13,242 | INFO | All outputs saved to: ./data_analysis/fulldataset

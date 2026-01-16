@@ -4,17 +4,13 @@ import logging
 import pandas as pd
 import matplotlib.pyplot as plt
 
-# -----------------------------------------------------------------------------
 # Paths
-# -----------------------------------------------------------------------------
 OUT_DIR = "./data_analysis/fulldataset"
 os.makedirs(OUT_DIR, exist_ok=True)
 
-CSV_PATH = "data/OPTIMA_6jun23_all.csv"
+CSV_PATH = "data/.private/OPTIMA_6jun23_all.csv"
 
-# -----------------------------------------------------------------------------
 # Logging
-# -----------------------------------------------------------------------------
 LOG_PATH = os.path.join(OUT_DIR, "dataset_analysis_fulldataset.log")
 
 logging.basicConfig(
@@ -26,20 +22,17 @@ logging.basicConfig(
     ],
 )
 
-# -----------------------------------------------------------------------------
 # Load dataset
-# -----------------------------------------------------------------------------
 df = pd.read_csv(CSV_PATH)
 
 logging.info("Dataset loaded successfully")
 logging.info(df.head())
 logging.info("-" * 80)
 
-# -----------------------------------------------------------------------------
+
 # Basic dataset statistics
-# -----------------------------------------------------------------------------
 n_images = len(df)
-n_patients = df["PatientId"].nunique()
+n_patients = df["VRCPatId"].nunique() # Comment by Taha:  vrcpatient is the patientid
 n_volumes = df["volId"].nunique()
 n_classes = df["Class"].nunique()
 
@@ -49,9 +42,7 @@ logging.info(f"Unique volumes        : {n_volumes}")
 logging.info(f"Number of classes     : {n_classes}")
 logging.info("-" * 80)
 
-# -----------------------------------------------------------------------------
 # Class distribution (image-level)
-# -----------------------------------------------------------------------------
 class_counts = df["Class"].value_counts().sort_index()
 class_percent = 100 * class_counts / n_images
 
@@ -66,9 +57,7 @@ logging.info("Class distribution (image-level):")
 logging.info(class_table)
 logging.info("-" * 80)
 
-# -----------------------------------------------------------------------------
 # Dataset / site distribution
-# -----------------------------------------------------------------------------
 dataset_counts = df["Site"].value_counts()
 dataset_percent = 100 * dataset_counts / n_images
 
@@ -94,9 +83,8 @@ plt.tight_layout()
 plt.savefig(os.path.join(OUT_DIR, "site_distribution.png"), dpi=300)
 plt.close()
 
-# -----------------------------------------------------------------------------
+
 # Volumes per class
-# -----------------------------------------------------------------------------
 volumes_per_class = (
     df.groupby("Class")["volId"]
     .nunique()
@@ -118,9 +106,7 @@ plt.tight_layout()
 plt.savefig(os.path.join(OUT_DIR, "volumes_per_class.png"), dpi=300)
 plt.close()
 
-# -----------------------------------------------------------------------------
 # Patients per class
-# -----------------------------------------------------------------------------
 patients_per_class = (
     df.groupby("Class")["PatientId"]
     .nunique()
@@ -142,9 +128,7 @@ plt.tight_layout()
 plt.savefig(os.path.join(OUT_DIR, "patients_per_class.png"), dpi=300)
 plt.close()
 
-# -----------------------------------------------------------------------------
 # B-scan (NrBScans) statistics
-# -----------------------------------------------------------------------------
 bscan_stats = {
     "min": df["NrBScans"].min(),
     "max": df["NrBScans"].max(),
@@ -168,9 +152,7 @@ plt.tight_layout()
 plt.savefig(os.path.join(OUT_DIR, "nr_bscans_histogram.png"), dpi=300)
 plt.close()
 
-# -----------------------------------------------------------------------------
 # B-scan statistics per class
-# -----------------------------------------------------------------------------
 bscans_per_class = (
     df.groupby("Class")["NrBScans"]
     .agg(["min", "max", "mean", "median", "std"])
@@ -193,9 +175,7 @@ plt.tight_layout()
 plt.savefig(os.path.join(OUT_DIR, "nr_bscans_by_class_boxplot.png"), dpi=300)
 plt.close()
 
-# -----------------------------------------------------------------------------
 # Sanity checks
-# -----------------------------------------------------------------------------
 logging.info("Sanity checks:")
 logging.info(f"- Total images           : {n_images}")
 logging.info(f"- Unique volumes         : {n_volumes}")
@@ -209,9 +189,7 @@ logging.info(
 )
 logging.info("-" * 80)
 
-# -----------------------------------------------------------------------------
 # Save tables
-# -----------------------------------------------------------------------------
 class_table.to_csv(os.path.join(OUT_DIR, "class_distribution.csv"))
 dataset_dist.to_csv(os.path.join(OUT_DIR, "site_distribution.csv"))
 bscans_per_class.to_csv(os.path.join(OUT_DIR, "bscan_stats_per_class.csv"))
