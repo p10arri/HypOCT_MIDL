@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 OUT_DIR = "./data_analysis/fulldataset"
 os.makedirs(OUT_DIR, exist_ok=True)
 
-CSV_PATH = "data/.private/OPTIMA_6jun23_all.csv"
+CSV_PATH = "src/.private/OPTIMA_6jun23_all.csv"
 
 # Logging
 LOG_PATH = os.path.join(OUT_DIR, "dataset_analysis_fulldataset.log")

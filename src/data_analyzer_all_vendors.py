@@ -10,7 +10,7 @@ import sys
 OUT_DIR = "./data_analysis/all_vendors"
 os.makedirs(OUT_DIR, exist_ok=True)
 
-CSV_PATH = "data/.private/OPTIMA_15abr_all_vendors_central_bscans_nocompression_cnvtypes_filtered_9_classes_nodup.csv"
+CSV_PATH = "src/.private/OPTIMA_15abr_all_vendors_central_bscans_nocompression_cnvtypes_filtered_9_classes_nodup.csv"
 
 # Logging
 
