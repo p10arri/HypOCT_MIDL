@@ -20,7 +20,7 @@ PROJ_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJ_ROOT / "OPTIMA"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
 
-CSV_FILE = PROJ_ROOT / "src" / ".private" / "OPTIMA_15abr_all_vendors_central_bscans_nocompression_cnvtypes_filtered_9_classes_nodup.csv"
+CSV_FILE = PROJ_ROOT / "src" / ".private" / "OPTIMA_6jun23_all.csv"
 
 
 class DatasetSaver(ABC):
