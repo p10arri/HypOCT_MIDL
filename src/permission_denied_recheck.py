@@ -7,7 +7,7 @@ DATA_ROOT = Path("/optima/data")
 CSV_PATH = Path("OPTIMA/processed/nineclasses/permission_denied.csv")
 OUTPUT_CSV = Path("OPTIMA/processed/nineclasses/permission_denied_folder.csv")
 
-IGNORED_FOLDERS = set()
+IGNORED_FOLDERS = {'.Trash-1000', 'test_christina'} #set()
 
 
 def resolve_by_fileset_id(fileset_id: str):
@@ -59,7 +59,7 @@ def visualize_5_files():
         print("=" * 80)
         print(f"[{i}] Study={study} | FileSetId={fileset_id}")
 
-        path = resolve_by_fileset_id(fileset_id)
+        path, denied_folder = resolve_by_fileset_id(fileset_id)
 
         if path is None:
             print("RESULT: ❌ NOT FOUND anywhere under DATA_ROOT")
@@ -108,18 +108,28 @@ def main():
         row_out["DatasetFolder"] = denied_folder
 
         if denied_folder:
+            reason = "PermissionDenied"
             print(f"RESULT: ❌ NO EXEC PERMISSION in folder '{denied_folder}'")
+
         elif path is None:
+            reason = "NotFound"
             print("RESULT: ❌ NOT FOUND anywhere under DATA_ROOT")
+
         else:
+            reason = "OK"
             print(f"FOUND PATH: {path}")
 
             try:
                 dicom.dcmread(path, stop_before_pixels=True)
                 print("DICOM READ: ✅ SUCCESS")
+            except PermissionError:
+                reason = "PermissionDenied"
+                print("DICOM READ: ❌ PERMISSION ERROR")
             except Exception as e:
+                reason = "NotFound"
                 print(f"DICOM READ: ❌ ERROR ({type(e).__name__})")
 
+        row_out["Reason"] = reason
         output_rows.append(row_out)
 
     out_df = pd.DataFrame(output_rows)
@@ -127,7 +137,6 @@ def main():
 
     print(f"\nSaved permission-denied folder report to:\n  {OUTPUT_CSV}")
 
-
 if __name__ == "__main__":
-    # visualize_5_files()
-    main()
+    visualize_5_files()
+    #main()

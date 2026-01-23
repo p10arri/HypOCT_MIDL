@@ -31,6 +31,7 @@ OUTPUT_COLUMNS = [
 # Folders to ignore during scanning
 IGNORED_FOLDERS = set()  # Currently empty dictionary needs to be filled
 
+
 def resolve_study_folder(study: str, fileset_id: str) -> Path:
     study_lower = str(study).lower()
     candidates = [p for p in DATA_ROOT.iterdir() if p.is_dir() and p.name not in IGNORED_FOLDERS and study_lower in p.name.lower()]
