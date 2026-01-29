@@ -3,40 +3,47 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 import torch
 from torch.utils.data import DataLoader
-from dataset_builder_9C_v1 import FlexDataset
+from dataset_builder_9C import FlexDataset, PROCESSED_DATA_DIR
 
 PROJ_ROOT = Path(__file__).resolve().parents[1]
-PROCESSED_DIR = PROJ_ROOT / "OPTIMA" / "processed" / "nineclasses"
+PROCESSED_DIR = PROCESSED_DATA_DIR / "nineclasses"
 OUTPUT_DIR = PROJ_ROOT / "OPTIMA" / "visualizations"
 
-# Ensure output folder exists
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-TRAIN_CSV = PROCESSED_DIR / "train" / "data.csv"
+TRAIN_CSV = PROCESSED_DIR / "train.csv"
 
-# Load CSV into DataFrame
+# Load CSV
 train_df = pd.read_csv(TRAIN_CSV)
 
-# Create dataset
+print("Columns in CSV:", train_df.columns.tolist())
+print("Number of samples:", len(train_df))
+
+# Validate columns
+required = {"img", "label", "label_int"}
+
+missing = required - set(train_df.columns)
+if missing:
+    raise ValueError(f"Missing columns: {missing}")
+
+
+# Class summary
+class_counts = (
+    train_df
+    .groupby(["label_int", "label"])
+    .size()
+    .reset_index(name="count")
+    .sort_values("label_int")
+)
+print(class_counts.to_string(index=False))
+
+
+num_classes = train_df["label_int"].nunique()
+print(f"\nNumber of classes: {num_classes}")
+
+# Loader
 dataset = FlexDataset(train_df)
 
-def collate_convert(batch):
-    # Convert each sample["img"] to a tensor
-    for b in batch:
-        b["img"] = torch.tensor(b["img"], dtype=torch.float32)
-        # optionally scale 0-255 → 0-1
-        b["img"] /= 255.0
-    return torch.utils.data._utils.collate.default_collate(batch)
-
-loader = DataLoader(
-    dataset,
-    batch_size=8,
-    shuffle=True,
-    num_workers=2,
-    collate_fn=collate_convert
-)
-
-# DataLoader
 loader = DataLoader(
     dataset,
     batch_size=8,
@@ -45,28 +52,106 @@ loader = DataLoader(
     pin_memory=True
 )
 
-# Visualize a batch
+# Visualize batch
 batch = next(iter(loader))
-imgs = batch["img"]      # [B, C, H, W]
-labels = batch["label"]
-paths = batch["path"] 
 
-# Create figure
-fig, axs = plt.subplots(2, 4, figsize=(12, 6))
+imgs = batch["img"]              # [B, C, H, W]
+labels = batch["label"]          # int
+label_names = batch["label_name"]
+paths = batch["path"]
+
+fig, axs = plt.subplots(2, 4, figsize=(14, 7))
 
 for i, ax in enumerate(axs.flatten()):
-    ax.imshow(imgs[i].squeeze().cpu(), cmap="gray")
-    # Extract file name from path for reference
+
+    img = imgs[i].squeeze().cpu()
+
+    ax.imshow(img, cmap="gray")
+
     file_name = Path(paths[i]).name
-    ax.set_title(f"{file_name}\nLabel: {labels[i]}")
+
+    ax.set_title(
+        f"{file_name}\n"
+        f"Class: {label_names[i]}\n"
+        f"ClassID: {labels[i].item()}",
+        fontsize=9
+    )
+
     ax.axis("off")
 
+
+plt.suptitle("NineClasses – Training Batch", fontsize=16)
 plt.tight_layout()
 
-# Save the figure
 save_path = OUTPUT_DIR / "batch_visualization.png"
-plt.savefig(save_path, dpi=300)
-print(f"Saved batch visualization to {save_path}")
 
-# Optionally display as well
+plt.savefig(save_path, dpi=300)
+print(f"\nSaved batch visualization to {save_path}")
+
+plt.show()
+
+## ------------------------------
+# Visualize one clas
+## ------------------------------
+
+unique_df = (
+    train_df
+    .sort_values("label_int")
+    .groupby("label_int", as_index=False)
+    .first()
+)
+
+print("Samples per class:")
+print(unique_df[["label_int", "label"]])
+
+num_classes = len(unique_df)
+
+# Build dataset from unique samples
+unique_dataset = FlexDataset(unique_df)
+
+unique_loader = DataLoader(
+    unique_dataset,
+    batch_size=num_classes,
+    shuffle=False,
+    num_workers=2,
+    pin_memory=True
+)
+
+batch = next(iter(unique_loader))
+
+imgs = batch["img"]
+labels = batch["label"]
+label_names = batch["label_name"]
+paths = batch["path"]
+
+cols = 3
+rows = (num_classes + cols - 1) // cols
+
+fig, axs = plt.subplots(rows, cols, figsize=(4*cols, 4*rows))
+axs = axs.flatten()
+
+for i in range(num_classes):
+    img = imgs[i].squeeze().cpu()
+    axs[i].imshow(img, cmap="gray")
+    file_name = Path(paths[i]).name
+    axs[i].set_title(
+        f"{label_names[i]}\n ClassID: {labels[i].item()}",
+        fontsize=10
+    )
+    axs[i].axis("off")
+
+
+# Hide unused axes
+for j in range(num_classes, len(axs)):
+    axs[j].axis("off")
+
+
+plt.suptitle("NineClasses – One Sample Per Class", fontsize=16)
+plt.tight_layout()
+
+save_path = OUTPUT_DIR / "unique_classes.png"
+
+plt.savefig(save_path, dpi=300)
+print(f"\nSaved unique class visualization to {save_path}")
+
 plt.show()
