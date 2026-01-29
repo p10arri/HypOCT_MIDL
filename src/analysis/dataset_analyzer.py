@@ -17,7 +17,7 @@ SPLITS = {
 FULL_DATASET_PATH = "src/.private/OPTIMA_15abr_all_vendors.csv"
 
 
-OUT_DIR = "./data_analysis"
+OUT_DIR = "./OPTIMA/analysis"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

@@ -3,10 +3,10 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 import torch
 from torch.utils.data import DataLoader
-from dataset_builder_9C import FlexDataset, PROCESSED_DATA_DIR
+from src.builders.dataset_builder_9C import FlexDataset, PROCESSED_DATA_DIR
 
-PROJ_ROOT = Path(__file__).resolve().parents[1]
-PROCESSED_DIR = PROCESSED_DATA_DIR / "nineclasses"
+PROJ_ROOT = Path(__file__).resolve().parents[2]
+PROCESSED_DIR = PROJ_ROOT / "OPTIMA" / "processed" / "nineclasses"
 OUTPUT_DIR = PROJ_ROOT / "OPTIMA" / "visualizations"
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

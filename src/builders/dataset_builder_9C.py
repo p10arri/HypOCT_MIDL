@@ -16,7 +16,7 @@ from torchvision.transforms import InterpolationMode
 from sklearn.model_selection import StratifiedKFold
 
 
-PROJ_ROOT = Path(__file__).resolve().parents[1]
+PROJ_ROOT = Path(__file__).resolve().parents[2]
 DATA_ROOT = Path("/optima/data")
 PROCESSED_DATA_DIR = PROJ_ROOT / "OPTIMA" / "processed"
 PRIVATE_FOLDER =  PROJ_ROOT / "src" / ".private"
@@ -211,12 +211,6 @@ class FlexDataset(Dataset):
                                       antialias=True)
         ])
 
-    # def __getitem__(self, idx):
-    #     path, label, domain = self.data.iloc[idx, 0], self.data.iloc[idx, 1], self.data.iloc[idx, 2]
-    #     sample = np.load(path)["img"]
-    #     sample = self.transform(sample)
-    #     label = torch.tensor(label, dtype=torch.long)
-    #     return {"img": sample, "label": label, "domain": domain, "idx": idx, "path": path}
     def __getitem__(self, idx):
 
         row = self.data.iloc[idx]
