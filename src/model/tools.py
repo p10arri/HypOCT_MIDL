@@ -6,13 +6,17 @@ from src.model.mlp import MLPClassifier
 # from src.model.dino import DINO
 # from .wrappers import SiameseWrapper
 
-def get_model(cfg, model_variant: EncoderVariant, training_mode: TrainingMode) -> nn.Module:
+def get_model(cfg) -> nn.Module:
+    model_variant = EncoderVariant(cfg.model.name)
+    training_mode = TrainingMode(cfg.simsiam)
+
+    params = cfg.model.encoder.params
     if model_variant == EncoderVariant.VIT:
-        backbone = ViT(**cfg.model.encoder.params)
+        backbone = ViT(**params)
     elif model_variant == EncoderVariant.DINO:
-        backbone = DINO(**cfg.model.encoder.params)
+        backbone = DINO(**params)
     elif model_variant == EncoderVariant.MLP:
-        backbone = MLPClassifier(**cfg.model.encoder.params)
+        backbone = MLPClassifier(**params)
     else:
         raise ValueError(f"Unsupported model variant: {model_variant}")
 

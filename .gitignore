@@ -1,6 +1,7 @@
-data/.private
+.private/
 legacy/
 OPTIMA/processed/nineclasses/test/
 OPTIMA/processed/nineclasses/val/
 OPTIMA/processed/nineclasses/train/
-
+wandb/
+results/

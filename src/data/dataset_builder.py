@@ -7,7 +7,7 @@ import pandas as pd
 import pydicom as dicom
 from pathlib import Path
 from tqdm import tqdm
-from typing import Tuple, List, Union
+from typing import Tuple, List, Union, Optional, Callable, Any
 from abc import ABC, abstractmethod
 
 from torch.utils.data import Dataset, DataLoader
@@ -20,7 +20,7 @@ from src.utils.enums import DatasetSplit, NineClassesLabel
 PROJ_ROOT = Path(__file__).resolve().parents[2]
 DATA_ROOT = Path("/optima/data")
 PROCESSED_DATA_DIR = PROJ_ROOT / "OPTIMA" / "processed"
-PRIVATE_FOLDER =  PROJ_ROOT / "src" / ".private"
+PRIVATE_FOLDER =  PROJ_ROOT / ".private"
 CSV_FILE = PRIVATE_FOLDER / "OPTIMA_15abr_all_vendors.csv"
 
 OUTPUT_COLUMNS = ["img", "FileSetId", "label", "label_int", "n_frames"]
@@ -134,9 +134,9 @@ class NineClassesDatasetSaver(DatasetSaver):
         return lambda x: x    
 
 class FlexDataset(Dataset):
-    def __init__(self, data: pd.DataFrame):
+    def __init__(self, data: pd.DataFrame, transform: Optional[Union[Callable, transforms.Compose]] = None):
         self.data = data
-        self.transform = self.get_transform()
+        self.transform = transform if transform else self.get_transform()
 
     def __len__(self):
         return len(self.data)
@@ -170,19 +170,28 @@ class FlexDataset(Dataset):
             "path": path
         }
 
+    def get_labels(self) -> np.ndarray:
+        return self.data["label_int"].values
+
 class NineClassesDatasetLoader:
     def __init__(self, 
                  batch_size: int = 32,
                  num_workers: int = 4,
                  pin_memory: bool = True,
                  image_size: tuple[int,int] = (224, 224),
-                 base_dir: str | Path = PROCESSED_DATA_DIR / "nineclasses"):
+                 base_dir: str | Path = PROCESSED_DATA_DIR / "nineclasses",
+                 train_transform: Optional[Union[Callable, transforms.Compose]] = None,
+                 test_transform: Optional[Union[Callable, transforms.Compose]] = None,
+                ):
 
         self.base_dir = Path(base_dir)
         self.batch_size = batch_size
         self.num_workers = num_workers
         self.pin_memory = pin_memory
         self.image_size = image_size
+
+        self.train_transform = train_transform
+        self.test_transform = test_transform
 
         self.train_dataset = None
         self.val_dataset = None
@@ -195,9 +204,9 @@ class NineClassesDatasetLoader:
     def build_datasets(self):
         train_df, val_df, test_df = self.load_csvs()
 
-        self.train_dataset = FlexDataset(train_df)
-        self.val_dataset = FlexDataset(val_df)
-        self.test_dataset = FlexDataset(test_df)
+        self.train_dataset = FlexDataset(train_df, self.train_transform)
+        self.val_dataset = FlexDataset(val_df, self.test_transform)
+        self.test_dataset = FlexDataset(test_df, self.test_transform)
 
         return self.train_dataset, self.val_dataset, self.test_dataset
 

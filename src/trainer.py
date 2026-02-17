@@ -67,7 +67,7 @@ class Trainer:
         # Training state
         self.current_epoch = 0
         self.global_step = 0
-        self.best_eval_loss = float("inf")
+        self.best_eval_loss = 0.0 # Recall@1 as benchmark
         self.early_stopping_patience = self.cfg.get("early_stopping_patience", None)
         self.early_stop_counter = 0
 
@@ -100,12 +100,8 @@ class Trainer:
             if isinstance(batch[key], torch.Tensor):
                 batch[key] = batch[key].to(self.device)
         return batch
-    def adjust_learning_rate(self, epoch: int, max_epoch: int):
-        """
-        Adjust learning rate using linear warmup + cosine decay (SimSiam only).
-        warmup_epochs: number of epochs for linear warmup
-        """
-        
+
+    def adjust_learning_rate(self, epoch: int, max_epoch: int):        
         if self.training_mode != TrainingMode.SIMSIAM:
             return  # only apply to SimSiam
 
@@ -131,7 +127,7 @@ class Trainer:
         self.model.eval()
         is_best = eval_loss < self.best_eval_loss
 
-        if ist_best:
+        if is_best:
             self.best_eval_loss = eval_loss
             logger.info("New best model found")
 
@@ -193,7 +189,6 @@ class Trainer:
         self.model.eval()
 
         total_loss, total_batches = 0.0, 0
-
         for batch in self.eval_loader:
             batch = self._move_batch_to_device(batch)
             
@@ -217,6 +212,8 @@ class Trainer:
 
 
     def train(self, num_epochs: int, resume_from: bool = False):
+        logger.disable("src.evaluator")       
+
         logger.info("Starting training")
         progress_bar = tqdm(total=num_epochs * len(self.train_loader), desc="Training", dynamic_ncols=True)
 
@@ -275,14 +272,14 @@ class Trainer:
                 if self.training_mode == TrainingMode.SUPERVISED:
                     recall_head, recall_body, _, _  = self.evaluator.evaluate_head_body(
                         self.model,
-                        eval_loader,
+                        self.eval_loader,
                         )
                     eval_metrics.update({
                         "eval/recall_head": recall_head,
                         "eval/recall_body": recall_body
                     })
 
-                    eval_loss = recall_head
+                    eval_loss = recall_head[0] if isinstance(recall_head, list) else recall_head # Recall@1 as benchmark
                 
                 else:
                     encoder = model.encoder
@@ -297,10 +294,10 @@ class Trainer:
                     )
                     eval_metrics.update(knn_predictions)
                     
-                    # topk prediction
+                    # topk
                     topk_metrics = self.evaluator.evaluate_topk(
                         model=encoder,
-                        dataloader= eval_loader,
+                        dataloader= self.eval_loader,
                         )
                     eval_metrics.update(topk_metrics)
                     eval_loss = topk_metrics["top1"]
@@ -308,15 +305,14 @@ class Trainer:
                 wandb.log({f"epoch_{epoch+1}/{k}": v for k, v in eval_metrics.items() for v in [v]})
                 self.save_checkpoint(eval_loss)
 
-                # Early stopping logic
                 if self.early_stopping_patience:
-                    if eval_loss < self.best_eval_loss:
+                    if eval_loss > self.best_eval_loss:
                         self.early_stop_counter = 0
                     else:
                         self.early_stop_counter += 1
-                        logger.info(f"No improvement in eval_loss for {self.early_stop_counter} eval steps")
+                        logger.warning(f"No improvement in eval_loss for {self.early_stop_counter} eval steps")
                         if self.early_stop_counter >= self.early_stopping_patience:
-                            logger.info(f"Early stopping triggered after {self.early_stop_counter} evaluations without improvement")
+                            logger.warning(f"Early stopping triggered after {self.early_stop_counter} evaluations without improvement")
                             break  # exit training loop
 
         progress_bar.close()

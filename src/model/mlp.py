@@ -4,18 +4,14 @@ from omegaconf import DictConfig
 from src.utils.enums import Space  
 
 class MLPClassifier(nn.Module):
-    def __init__(self, cfg: DictConfig):
+    def __init__(self, input_dim: tuple, num_classes: int, hidden_dim: int, dropout: float = 0.2, **kwargs):
         super(MLPClassifier, self).__init__()
 
-        self.cfg = cfg
-
-        self.input_dim = tuple(cfg.model.input_dim) 
-        self.num_classes = cfg.model.num_classes
-        self.hidden_dim = cfg.model.hidden_dim
-        self.dropout_rate = cfg.model.get("dropout", 0.2)
+        self.input_dim = tuple(input_dim) 
+        self.num_classes = num_classes
+        self.hidden_dim = hidden_dim
+        self.dropout_rate = dropout
         
-        self.space = Space(cfg.space.name)
-
         self.in_features = self.input_dim[0] * self.input_dim[1] * self.input_dim[2]
 
         self.backbone = nn.Sequential(
