@@ -1,0 +1,62 @@
+defaults:
+  - space: euclidean            # options: euclidean, spherical, hyperbolic
+  - model: mlp                  # options: mlp, vit, dino
+  - augmentations: normal       # options: normal, heavy
+  - optimizer: adam
+  - _self_
+
+# ------------------ Experiment Settings ----------------
+experiment: ???           # name of the experiment
+simsiam: False              # True for SimSiam, False for supervised/contrastive
+
+
+
+seed: 42
+image_size: [224, 224]
+epochs: 200
+eval_frequency: 5
+early_stopping_patience: 10        # options: null or integer. Stop if no improvement in 'patience' evaluation epochs
+save_checkpoint_enabled: true
+resume_from: null         # path or null to start fresh
+
+data:
+  dataset: "nineclasses"
+  batch_size: 256
+  num_workers: 4
+  pin_memory: True
+  num_classes: 9
+
+  sampling:
+    m_per_class: 4 # value for UniqueSubsetSampler
+
+device: "cuda"
+
+# ------------------ Hydra Runtime Settings ----------------
+hydra:
+  run:
+    dir: results/${experiment}  # working directory for this run
+  job:
+    config:
+      override_dirname: 
+        exclude_keys:
+          - optimizer
+          
+
+
+# ------------------ Paths ----------------
+results_path: results/
+model_path: ${hydra:run.dir}/models
+logs_path: ${hydra:run.dir}/logs
+plots_path: ${hydra:run.dir}/plots
+transform_plots_path: ${plots_path}/transform_plots
+representations_path: ${hydra:run.dir}/representations
+
+# ------------------ Wandb ----------------
+
+wandb:
+  project: HypOPTIMA
+  entity: 'pdarri97-johannes-kepler-universit-t-linz'
+  run_name: ${experiment}
+  mode: online                            # options: online, offline, disabled
+  notes: ${hydra:job.override_dirname}
+  resume: allow                           # 'allow' enables resuming previous runs

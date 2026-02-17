@@ -234,6 +234,96 @@ class FlexDataset(Dataset):
             "path": path
         }
 
+To handle the UniqueSubsetSampler logic professionally, you need to manage a specific constraint in PyTorch: shuffle=True and a sampler cannot be used at the same time. Here is the modified NineClassesDatasetLoader. I have updated the build_dataloaders method to automatically handle the logic based on whether a sampler is provided, ensuring it plays nicely with your configuration.
+
+Updated NineClassesDatasetLoader
+Python
+from pathlib import Path
+import pandas as pd
+from torch.utils.data import DataLoader
+from typing import Optional, Tuple
+
+class NineClassesDatasetLoader:
+    """
+    Loads the preprocessed NineClasses dataset and returns PyTorch datasets and dataloaders.
+    Integrated with sampler logic for batch-specific constraints.
+    """
+    def __init__(self, 
+                 batch_size: int = 32,
+                 num_workers: int = 4,
+                 pin_memory: bool = True,
+                 image_size: tuple[int,int] = (224, 224),
+                 base_dir: str | Path = PROCESSED_DATA_DIR / "nineclasses"):
+
+        self.base_dir = Path(base_dir)
+        self.batch_size = batch_size
+        self.num_workers = num_workers
+        self.pin_memory = pin_memory
+        self.image_size = image_size
+
+        self.train_df = None
+        self.train_dataset = None
+        self.val_dataset = None
+        self.test_dataset = None
+
+    def load_csvs(self):
+        self.train_df = pd.read_csv(self.base_dir / "train.csv")
+        self.val_df = pd.read_csv(self.base_dir / "val.csv")
+        self.test_df = pd.read_csv(self.base_dir / "test.csv")
+        return self.train_df, self.val_df, self.test_df
+
+    def build_datasets(self):
+        if self.train_df is None:
+            self.load_csvs()
+
+        # FlexDataset handles image loading and augmentation logic internally
+        self.train_dataset = FlexDataset(self.train_df)
+        self.val_dataset = FlexDataset(self.val_df)
+        self.test_dataset = FlexDataset(self.test_df)
+
+        return self.train_dataset, self.val_dataset, self.test_dataset
+
+    def build_dataloaders(self, sampler=None, batch_sampler=None):
+        """
+        Returns DataLoader objects for train, val, test.
+        Handles standard samplers and batch_samplers automatically.
+        """
+        if self.train_dataset is None:
+            self.build_datasets()
+
+        # Logic for Train Loader 
+        # 1. If batch_sampler is used: batch_size and shuffle must be None/False
+        # 2. If standard sampler is used: shuffle must be False
+        # 3. Otherwise: default to shuffle=True
+        
+        train_loader = DataLoader(
+            self.train_dataset,
+            batch_size=self.batch_size if batch_sampler is None else None,
+            shuffle=(sampler is None and batch_sampler is None),
+            sampler=sampler,
+            batch_sampler=batch_sampler,
+            num_workers=self.num_workers,
+            pin_memory=self.pin_memory
+        )
+
+        # Val and Test loaders remain standard
+        val_loader = DataLoader(
+            self.val_dataset,
+            batch_size=self.batch_size,
+            shuffle=False,
+            num_workers=self.num_workers,
+            pin_memory=self.pin_memory
+        )
+
+        test_loader = DataLoader(
+            self.test_dataset,
+            batch_size=self.batch_size,
+            shuffle=False,
+            num_workers=self.num_workers,
+            pin_memory=self.pin_memory
+        )
+
+        return train_loader, val_loader, test_loader
 
 if __name__ == "__main__":
     merge_full_dataset(CSV_FILE)

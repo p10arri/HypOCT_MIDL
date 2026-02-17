@@ -1,0 +1,84 @@
+import hydra
+from omegaconf import DictConfig, OmegaConf
+from loguru import logger
+import torch
+
+from src.data.dataset_builder import NineClassesDatasetLoader
+from src.data.augmentations import get_augmentations
+from src.data.sampler import SamplerFactory
+
+from src.trainer import Trainer, seed_all
+from src.model.tools import get_model
+
+from src.losses import get_loss
+from src.utils.enums import (
+    Space,
+    EncoderVariant,
+    TrainingMode,
+    Augmentation,
+)
+
+@hydra.main(config_path="config", config_name="config.yaml", version_base="1.3")
+def main(cfg: DictConfig):
+    seed_all(cfg.seed)
+    logger.info(f"Starting experiment: {cfg.experiment}")
+
+    space = Space(cfg.space.name)
+    model_variant = EncoderVariant(cfg.model.name)
+    aug_mode = Augmentation(cfg.augmentations.name)
+    training_mode = TrainingMode(cfg.simsiam) # Maps True to SIMSIAM, False to SUPERVISED
+
+    logger.info(f"Config: {training_mode.name} | Space: {space.value} | Model: {model_variant.value}")
+
+
+    train_aug, test_aug = get_augmentations(
+        aug_mode=aug_mode.value, 
+        two_views=training_mode.value
+    )
+
+    loader = NineClassesDatasetLoader(
+        batch_size=cfg.data.batch_size,
+        num_workers=cfg.data.num_workers,
+        pin_memory=cfg.data.pin_memory,
+        train_transform=train_aug, 
+        test_transform=test_aug
+    )
+    
+    # Build datasets first to get labels for the sampler
+    train_ds, val_ds, test_ds = loader.build_datasets()
+    sampler, batch_sampler = SamplerFactory.get_sampler(cfg, train_ds)
+
+    train_loader, val_loader, test_loader = loader.build_dataloaders(
+        sampler=sampler,
+        batch_sampler=batch_sampler
+    )
+
+    model = get_model(cfg)
+    loss_fn = get_loss(cfg)
+
+    mode_key = training_mode.name.lower()
+    try:
+        lr_entry = cfg.optimizer.lr_table[mode_key][model_variant.value][space.value]
+    except KeyError:
+        raise KeyError(
+            f"LR Table lookup failed for: Mode={mode_key}, Model={model_variant.value}, Space={space.value}. "
+            f"Check adam.yaml structure!"
+        )
+    optimizer = torch.optim.AdamW(
+        model.parameters(), 
+        lr=lr_entry, 
+        weight_decay=cfg.optimizer.weight_decay
+    )
+    trainer = Trainer(
+        cfg=cfg,
+        model=model,
+        loss_fn=loss_fn,
+        optimizer=optimizer,
+        train_loader=train_loader,
+        eval_loader=val_loader
+    )
+
+    trainer.train(num_epochs=cfg.epochs)
+
+if __name__ == "__main__":
+    main()

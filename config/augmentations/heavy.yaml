@@ -1,0 +1,6 @@
+# Heavy training augmentation
+name: heavy
+_transform_class_: "HeavyTrainTransform"
+
+# Generate two views if SimSiam is enabled
+two_views: ${hydra:overrides.simsiam}

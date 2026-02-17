@@ -1,0 +1,8 @@
+name: mlp 
+
+encoder:
+  params:
+    input_dim: [3, 224, 224]    
+    num_classes: ${data.num_classes}
+    hidden_dim: 512
+    dropout: 0.2
