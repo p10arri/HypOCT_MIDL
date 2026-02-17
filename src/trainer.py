@@ -50,6 +50,12 @@ class Trainer:
 
         self.model = model.to(self.device)
         self.loss_fn = loss_fn
+        self.monitor_mode = "max" if self.training_mode == TrainingMode.SUPERVISED else "min"
+        if self.monitor_mode == "max":
+            self.best_score = -float('inf')
+        else:
+            self.best_score = float('inf')
+
         self.optimizer = optimizer
 
         self.train_loader = train_loader
@@ -125,7 +131,11 @@ class Trainer:
 
     def save_checkpoint(self, eval_loss: float):
         self.model.eval()
-        is_best = eval_loss < self.best_eval_loss
+ 
+        if self.monitor_mode == "max":
+            is_best = eval_loss > self.best_score
+        else:
+            is_best = eval_loss < self.best_score
 
         if is_best:
             self.best_eval_loss = eval_loss
@@ -157,9 +167,9 @@ class Trainer:
         if self.scheduler and checkpoint['scheduler_state_dict']:
             self.scheduler.load_state_dict(checkpoint['scheduler_state_dict'])
         
-        self.current_epoch = checkpoint["epooch"]
+        self.current_epoch = checkpoint["epoch"]
         self.global_step = checkpoint["global_step"]
-        self.best_evalself.best_eval_loss = checkpoint["best_eval_loss"]
+        self.best_eval_loss = checkpoint["best_eval_loss"]
         
         logger.info(f"Checkpoint loaded successfully! \n Resumed at epoch {self.current_epoch}")
 
@@ -292,17 +302,28 @@ class Trainer:
                         test_loader=self.val_loader,
                         classes=num_classes,
                     )
-                    eval_metrics.update(knn_predictions)
+                    eval_metrics.update({"eval/knn": knn_predictions})
                     
                     # topk
                     topk_metrics = self.evaluator.evaluate_topk(
                         model=encoder,
                         dataloader= self.eval_loader,
                         )
-                    eval_metrics.update(topk_metrics)
+                    eval_metrics.update({"eval/topk": topk_metrics})
                     eval_loss = topk_metrics["top1"]
 
-                wandb.log({f"epoch_{epoch+1}/{k}": v for k, v in eval_metrics.items() for v in [v]})
+                wandb_logs = {
+                    "global_step": self.global_step,
+                    "epoch": epoch
+                }
+                for k, v in eval_metrics.items():
+                    if isinstance(v, list): # recall/topk
+                        for i, val in enumerate(v):
+                            wandb_logs[f"{k}/{i}"] = val
+                    else:
+                         wandb_logs[k] = v
+                wandb.log(wandb_logs)
+
                 self.save_checkpoint(eval_loss)
 
                 if self.early_stopping_patience:

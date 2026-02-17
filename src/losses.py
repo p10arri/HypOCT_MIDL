@@ -103,6 +103,13 @@ class HyperbolicSimSiamLoss(nn.Module):
     def forward(self, p1: torch.Tensor, z1: torch.Tensor, p2: torch.Tensor, z2: torch.Tensor) -> torch.Tensor:
         # Symmetrized loss
         loss = (self.d_func(p1, z2.detach()).mean() + self.d_func(p2, z1.detach()).mean()) * 0.5
+        stats = {
+            "p1/min": p1.min().item(),
+            "p1/max": p1.max().item(),
+            "p2/min": p2.min().item(),
+            "p2/max": p2.max().item(),
+        }
+
         return loss
 
 class CrossEntropyLoss(nn.Module):

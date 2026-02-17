@@ -11,8 +11,8 @@ model:
       - 224
       - 224
       num_classes: ${data.num_classes}
-      hidden_dim: 512
-      dropout: 0.2
+      hidden_dim: 256
+      dropout: 0.4
 augmentations:
   name: normal
   _transform_class_: NormalTrainTrasform
@@ -114,6 +114,6 @@ wandb:
   project: HypOPTIMA
   entity: pdarri97-johannes-kepler-universit-t-linz
   run_name: ${experiment}
-  mode: disabled
+  mode: online
   notes: ${hydra:job.override_dirname}
   resume: allow

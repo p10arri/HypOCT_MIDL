@@ -250,4 +250,4 @@ class Evaluator:
             top1 += (pred_labels[:, 0] == y).float().sum().item()
             top5 += (pred_labels[:, :5] == y.unsqueeze(dim=-1)).any(dim=-1).float().sum().item()
         
-        return {"knn/top1": 100 * top1 / total, "knn/top5": 100 * top5 / total}
+        return {"knn-top1": 100 * top1 / total, "knn-top5": 100 * top5 / total}

@@ -57,6 +57,6 @@ wandb:
   project: HypOPTIMA
   entity: 'pdarri97-johannes-kepler-universit-t-linz'
   run_name: ${experiment}
-  mode: disabled                            # options: online, offline, disabled
+  mode: online                            # options: online, offline, disabled
   notes: ${hydra:job.override_dirname}
   resume: allow                           # 'allow' enables resuming previous runs
