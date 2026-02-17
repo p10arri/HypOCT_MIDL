@@ -8,9 +8,8 @@ from tqdm import tqdm
 from loguru import logger
 import numpy as np
 
-from utils.hyperbolic_function import HyperbolicSpace
-
-from src.enums import NineClassesLabel, Space 
+from src.utils.hyperbolic_function import HyperbolicSpace
+from src.utils.enums import NineClassesLabel, Space 
 
 class Evaluator:
     def __init__(

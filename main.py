@@ -26,7 +26,7 @@ def main(cfg: DictConfig):
     space = Space(cfg.space.name)
     model_variant = EncoderVariant(cfg.model.name)
     aug_mode = Augmentation(cfg.augmentations.name)
-    training_mode = TrainingMode(cfg.simsiam) # Maps True to SIMSIAM, False to SUPERVISED
+    training_mode = TrainingMode(cfg.simsiam)
 
     logger.info(f"Config: {training_mode.name} | Space: {space.value} | Model: {model_variant.value}")
 

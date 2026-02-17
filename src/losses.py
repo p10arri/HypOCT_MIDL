@@ -3,8 +3,26 @@ from torch import nn
 import torch.nn.functional as F
 from typing import Dict, Tuple, Optional
 
-from utils.hyperbolic_function import HyperbolicSpace
-from src.enums import Space, TrainingMode
+from src.utils.hyperbolic_function import HyperbolicSpace
+from src.utils.enums import TrainingMode, Space, EncoderVariant
+
+
+
+def get_loss(cfg) -> nn.Module:
+    space = Space(cfg.space.name)
+    model_variant = EncoderVariant(cfg.model.name)
+    training_mode = TrainingMode(cfg.simsiam)
+
+    if training_mode == TrainingMode.SIMSIAM:
+        loss_fn =  HyperbolicSimSiamLoss(space=space, curvature=cfg.space.curvature,tau=cfg.loss.tau)
+
+    else:
+        if model_variant == EncoderVariant.MLP:
+            loss_fn =   CrossEntropyLoss()
+        else:
+            loss_fn =  PairwiseCELoss(space=space, curvature=cfg.space.curvature, tau=cfg.loss.tau)
+    return loss_fn 
+
 
 class PairwiseCELoss(nn.Module): 
     """

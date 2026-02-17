@@ -6,7 +6,7 @@ import math
 from typing import List, Dict, Optional, Sequence, Iterator, Any, Tuple
 from loguru import logger
 
-from src.enums import EncoderVariant, NineClassesLabel
+from src.utils.enums import EncoderVariant, NineClassesLabel
 
 def get_labels_to_indices(labels: Sequence) -> Dict[Any, np.ndarray]:
     """Maps each unique label to an array of indices for that label."""
