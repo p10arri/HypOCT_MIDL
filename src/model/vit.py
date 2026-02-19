@@ -1,54 +1,75 @@
+from __future__ import annotations
+
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 import timm
+from loguru import logger
 
 from src.model.tools import ModelConstructor, freeze_patch_embed, NormLayer
-from src.utils.hyperbolic_module import ToPoincare
+from src.model.hyperbolic import ToPoincare
+from src.utils.enums import Space
 
 class ViT(nn.Module):
-    def __init__(self, encoder_version = 'vit_small_patch16_224_in21k', freeze=True, emb_dim=128, hyp_c=0, clip_radius=2.3, device='cuda'):
+    def __init__(
+        self, 
+        encoder_version: str = 'vit_small_patch16_224_in21k', 
+        space: Space = Space.EUCLIDEAN,
+        emb_dim: int = 128, 
+        hyp_c: float = 1.0, 
+        clip_radius: float = 2.3, 
+        freeze: bool = True,
+        device: torch.device | str = 'cuda'
+    ):
         super(ViT, self).__init__()
+        
         self.device = device
+        self.space = space
         self.emb_dim = emb_dim
         self.encoder_version = encoder_version
         self.hyp_c = hyp_c
         self.clip_radius = clip_radius
-        self.freeze = freeze
 
-        # transformer backbone
         backbone = timm.create_model(encoder_version, pretrained=True, cache_dir="./cached_models/")
-        # remove classifier head from backbone
-        if hasattr(backbone, "head"):
-            backbone.head = nn.Identity()
-        if hasattr(backbone, "head_dist"):
-            backbone.head_dist = nn.Identity()
-        if hasattr(backbone, "fc"):
-            backbone.fc = nn.Identity()
+        
+        # use ViT as a feature extractor
+        self._remove_original_heads(backbone)
 
-        # freeze patch embedding layer
         if freeze:
             freeze_patch_embed(backbone)
 
-        # Projection head
-        if hyp_c > 0:
-            projection = ToPoincare(
-                    c=hyp_c,
-                    clip_r=clip_radius,
-                    )
-        else:
-            projection = NormLayer()
+        # Projection Head based on space 
+        projection = self._get_projection_layer()
         
         backbone_dim = backbone.num_features
-        head = nn.Sequential(nn.Linear(backbone_dim, emb_dim), projection)
+        head = nn.Sequential(
+            nn.Linear(backbone_dim, emb_dim), 
+            projection
+        )
 
-        # No bias and orthogonal weight initialization in the Linear layer
-        nn.init.constant_(head[0].bias.data, 0)
-        nn.init.orthogonal_(head[0].weight.data)
-        
-        # Wrap model
+        self._init_weights(head[0])
         self.model = ModelConstructor(backbone, head)
+        self.to(device)
 
-    def forward(self, x, skip_head=False):
-        # delegate to the contained ModelConstructor
+    def _remove_original_heads(self, backbone: nn.Module):
+        """Replaces classifier heads with Identity for feature extraction."""
+        for attr in ["head", "head_dist", "fc"]:
+            if hasattr(backbone, attr):
+                setattr(backbone, attr, nn.Identity())
+
+    def _get_projection_layer(self) -> nn.Module:
+        """Determines the final layer based on the geometric space."""
+        if self.space == Space.HYPERBOLIC:
+            return ToPoincare(c=self.hyp_c, clip_r=self.clip_radius)
+        
+        elif self.space == Space.SPHERICAL:
+            return NormLayer()
+        
+        else: # euclidean
+            return nn.Identity()
+
+    def _init_weights(self, layer: nn.Linear):
+        nn.init.constant_(layer.bias.data, 0)
+        nn.init.orthogonal_(layer.weight.data)
+
+    def forward(self, x: torch.Tensor, skip_head: bool = False) -> torch.Tensor:
         return self.model(x, skip_head=skip_head)

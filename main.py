@@ -8,7 +8,7 @@ from src.data.augmentations import get_augmentations
 from src.data.sampler import SamplerFactory
 
 from src.trainer import Trainer, seed_all
-from src.model.tools import get_model
+from src.model.factory import get_model
 
 from src.losses import get_loss
 from src.utils.enums import (

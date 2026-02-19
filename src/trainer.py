@@ -340,7 +340,7 @@ class Trainer:
                         self.early_stop_counter += 1
                         logger.warning(f"No improvement in eval_loss for {self.early_stop_counter} eval steps")
                         if self.early_stop_counter >= self.early_stopping_patience:
-                            logger.warning(f"Early stopping triggered after {self.early_stop_counter} evaluations without improvement")
+                            logger.warning(f"Early stopping triggered after {epoch} epochs")
                             break  # exit training loop
 
         progress_bar.close()

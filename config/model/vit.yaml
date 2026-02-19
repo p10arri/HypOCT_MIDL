@@ -1,0 +1,7 @@
+name: "vit"
+
+# Default Backbone Settings
+encoder_version: "vit_small_patch16_224_in21k"
+freeze: true
+emb_dim: 128
+clip_radius: 2.3

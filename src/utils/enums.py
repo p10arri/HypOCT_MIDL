@@ -10,8 +10,8 @@ class Space(Enum):
 
 class EncoderVariant(Enum):
     MLP = 'mlp'
-    DINO = 'vit_base'
-    VIT = 'vit_small'
+    DINO = 'dino'
+    VIT = 'vit'
     RESNET = "resnet"
 
 class TrainingMode(Enum):
