@@ -2,7 +2,10 @@ name: mlp
 
 encoder:
   params:
-    input_dim: [3, 224, 224]    
+    input_dim:
+      - 3
+      - ${data.image_size}
+      - ${data.image_size}
     num_classes: ${data.num_classes}
     hidden_dim: 256
     dropout: 0.4

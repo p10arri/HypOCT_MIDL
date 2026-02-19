@@ -17,7 +17,7 @@ def get_loss(cfg) -> nn.Module:
         loss_fn =  HyperbolicSimSiamLoss(space=space, curvature=cfg.space.curvature,tau=cfg.loss.tau)
 
     else:
-        if model_variant == EncoderVariant.MLP:
+        if model_variant == EncoderVariant.MLP or EncoderVariant.RESNET:
             loss_fn =   CrossEntropyLoss()
         else:
             loss_fn =  PairwiseCELoss(space=space, curvature=cfg.space.curvature, tau=cfg.loss.tau)

@@ -33,6 +33,7 @@ def main(cfg: DictConfig):
 
     train_aug, test_aug = get_augmentations(
         aug_mode=aug_mode.value, 
+        transform_size=cfg.data.image_size,
         two_views=training_mode.value
     )
 

@@ -8,6 +8,10 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 from loguru import logger
 
+import numpy as np
+from scipy import stats
+from sklearn.metrics import recall_score, roc_auc_score, confusion_matrix
+
 from src.utils.hyperbolic_function import HyperbolicSpace
 from src.utils.enums import Space
 
@@ -85,7 +89,7 @@ class Evaluator:
         self, 
         x_emb: torch.Tensor, 
         y_emb: torch.Tensor, 
-        return_list: bool = False
+        return_dict: bool = False
     ) -> Union[float, List[float]]:
         """Calculates recall@k for the k_list using space-specific distance metrics."""
         
@@ -107,16 +111,16 @@ class Evaluator:
         _, topk_indices = dist_m.topk(1 + max(self.k_list), largest=True)
         y_cur = y_emb[topk_indices[:, 1:]]
 
-        recall_list = [self._recall_at_k(y_emb, y_cur, k) for k in self.k_list]
-        
-        return recall_list if return_list else recall_list[0]
+        # recall_list = [self._recall_at_k(y_emb, y_cur, k) for k in self.k_list]
+        recall_dict = {f"recall@{k}": self._recall_at_k(y_emb, y_cur, k) for k in self.k_list}
+        return recall_dict if return_dict else recall_dict["recall@1"]
 
     @torch.no_grad()
     def evaluate_recall(self, model: nn.Module, dataloader: DataLoader) -> Dict[str, float]:
         """Standard Recall@K evaluation."""
         logger.debug("Running Recall@K evaluation")
         emb, labels = self.get_embeddings(model, dataloader)
-        recalls = self._recall_klist(emb, labels, return_list=True)
+        recalls = self._recall_klist(emb, labels, return_dict=True)
 
         return {f"recall@{k}": r for k, r in zip(self.k_list, recalls)}
     
@@ -128,8 +132,8 @@ class Evaluator:
         emb_head, labels = self.get_embeddings(model, dataloader, skip_head=False)
         emb_body, _ = self.get_embeddings(model, dataloader, skip_head=True)
 
-        recall_head = self._recall_klist(emb_head, labels, return_list=True)
-        recall_body = self._recall_klist(emb_body, labels, return_list=True)
+        recall_head = self._recall_klist(emb_head, labels, return_dict=True)
+        recall_body = self._recall_klist(emb_body, labels, return_dict=True)
 
         return recall_head, recall_body, emb_head, emb_body
 
@@ -251,3 +255,103 @@ class Evaluator:
             top5 += (pred_labels[:, :5] == y.unsqueeze(dim=-1)).any(dim=-1).float().sum().item()
         
         return {"knn-top1": 100 * top1 / total, "knn-top5": 100 * top5 / total}
+
+    @torch.no_grad()
+    def evaluate_full_diagnostics(self, model: nn.Module, dataloader: DataLoader) -> Dict[str, Any]:
+        """
+        Orchestrates the full diagnostic suite.
+        """
+        logger.info("Executing full diagnostic suite...")
+        
+        # 1. Collect all raw data
+        logits, embs, labels = self._collect_results(model, dataloader)
+        probs = torch.softmax(logits, dim=1).numpy()
+        preds = torch.argmax(logits, dim=1).numpy()
+        labels_np = labels.numpy()
+        embs_np = embs.numpy()
+
+        # 2. Compute Metric Groups
+        class_stats = self._compute_per_class_metrics(labels_np, preds)
+        global_stats = self._compute_global_metrics(labels_np, probs)
+        stat_tests = self._perform_mann_whitney_tests(embs_np, labels_np)
+
+        return {
+            **class_stats,
+            **global_stats,
+            "statistical_tests": stat_tests,
+            "raw": {"embs": embs_np, "labels": labels_np}
+        }
+
+    def _collect_results(self, model: nn.Module, dataloader: DataLoader) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Handles the inference loop to collect logits, embeddings, and labels."""
+        model.eval()
+        all_logits, all_embs, all_labels = [], [], []
+
+        for batch in dataloader:
+            x = batch["img"].to(self.device)
+            y = batch["label"]
+            
+            # Extract both representations in a single pass if possible
+            # or sequential calls depending on your model architecture
+            logits = model(x, skip_head=False)
+            embs = model(x, skip_head=True)
+
+            all_logits.append(logits.cpu())
+            all_embs.append(embs.cpu())
+            all_labels.append(y.cpu())
+
+        return torch.cat(all_logits), torch.cat(all_embs), torch.cat(all_labels)
+
+    @staticmethod
+    def _compute_per_class_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, np.ndarray]:
+        """Calculates granular metrics for each class."""
+        cm = confusion_matrix(y_true, y_pred)
+        
+        # Avoid division by zero for empty classes
+        per_class_acc = np.divide(cm.diagonal(), cm.sum(axis=1), 
+                                  out=np.zeros_like(cm.diagonal(), dtype=float), 
+                                  where=cm.sum(axis=1) != 0)
+        
+        per_class_recall = recall_score(y_true, y_pred, average=None)
+        
+        return {
+            "accuracy_per_class": per_class_acc,
+            "recall_per_class": per_class_recall,
+            "confusion_matrix": cm
+        }
+
+    @staticmethod
+    def _compute_global_metrics(y_true: np.ndarray, y_probs: np.ndarray) -> Dict[str, float]:
+        """Calculates overall model performance metrics."""
+        try:
+            m_roc = roc_auc_score(y_true, y_probs, multi_class='ovr', average='macro')
+        except ValueError as e:
+            logger.warning(f"ROC calculation skipped: {e}")
+            m_roc = 0.0
+            
+        return {"mean_roc_auc": m_roc}
+
+    def _perform_mann_whitney_tests(self, embs: np.ndarray, labels: np.ndarray) -> Dict[str, Dict[str, float]]:
+        """
+        Performs Mann-Whitney U tests to determine if intra-class embedding 
+        magnitudes differ significantly from inter-class magnitudes.
+        """
+        unique_classes = np.unique(labels)
+        results = {}
+        
+        # Pre-calculate norms for efficiency
+        norms = np.linalg.norm(embs, axis=1)
+        
+        for c in unique_classes:
+            pos_mask = (labels == c)
+            pos_norms = norms[pos_mask]
+            neg_norms = norms[~pos_mask]
+            
+            if len(pos_norms) > 0 and len(neg_norms) > 0:
+                u_stat, p_val = stats.mannwhitneyu(pos_norms, neg_norms, alternative='two-sided')
+                results[f"class_{c}"] = {
+                    "u_statistic": float(u_stat), 
+                    "p_value": float(p_val)
+                }
+            
+        return results

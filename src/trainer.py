@@ -50,12 +50,7 @@ class Trainer:
 
         self.model = model.to(self.device)
         self.loss_fn = loss_fn
-        self.monitor_mode = "max" if self.training_mode == TrainingMode.SUPERVISED else "min"
-        if self.monitor_mode == "max":
-            self.best_score = -float('inf')
-        else:
-            self.best_score = float('inf')
-
+        
         self.optimizer = optimizer
 
         self.train_loader = train_loader
@@ -73,9 +68,10 @@ class Trainer:
         # Training state
         self.current_epoch = 0
         self.global_step = 0
-        self.best_eval_loss = 0.0 # Recall@1 as benchmark
         self.early_stopping_patience = self.cfg.get("early_stopping_patience", None)
         self.early_stop_counter = 0
+        self.monitor_mode = "max" if self.training_mode == TrainingMode.SUPERVISED else "min"
+        self.best_score = -float('inf') if self.monitor_mode == "max" else float('inf')
 
         self.model_save_path: Path = Path(cfg.model_path)
         self.model_save_path.mkdir(parents=True, exist_ok=True)
@@ -100,6 +96,9 @@ class Trainer:
                 # throw_on_missing=True,
             ),
         ) 
+        wandb.define_metric("epoch")
+        wandb.define_metric("train/*", step_metric="global_step")
+        wandb.define_metric("eval/*", step_metric="epoch")
 
     def _move_batch_to_device(self, batch: Dict[str, torch.Tensor]):
         for key in batch:
@@ -129,35 +128,35 @@ class Trainer:
             param_group["lr"] = init_lr if fix_lr else lr
 
 
-    def save_checkpoint(self, eval_loss: float):
+    def save_checkpoint(self, current_score: float):
         self.model.eval()
  
         if self.monitor_mode == "max":
-            is_best = eval_loss > self.best_score
+            is_best = current_score > self.best_score
         else:
-            is_best = eval_loss < self.best_score
+            is_best = current_score < self.best_score
 
         if is_best:
-            self.best_eval_loss = eval_loss
-            logger.info("New best model found")
+            self.best_score = current_score
+            logger.info(f"New best model found! Score: {current_score:.4f}")
 
         checkpoint = {
             'model_state_dict': self.model.state_dict(),
             'optimizer_state_dict': self.optimizer.state_dict(),
+            'best_score': self.best_score,
             'scheduler_state_dict': self.scheduler.state_dict() if self.scheduler else None,
             'epoch': self.current_epoch,
             'global_step': self.global_step,
-            "best_eval_loss": self.best_eval_loss,
         }
 
         latest_path = self.model_save_path / "latest_model.pt"
         best_path = self.model_save_path / "best_model.pt"
         torch.save(checkpoint, latest_path)
-
         if is_best:
             torch.save(checkpoint, self.model_save_path / 'best_model.pt')
         
         self.model.train()
+        return is_best
 
     def load_checkpoint(self, checkpoint_path: Path):
         checkpoint = torch.load(checkpoint_path)
@@ -169,7 +168,7 @@ class Trainer:
         
         self.current_epoch = checkpoint["epoch"]
         self.global_step = checkpoint["global_step"]
-        self.best_eval_loss = checkpoint["best_eval_loss"]
+        self.best_score = checkpoint["best_score"]
         
         logger.info(f"Checkpoint loaded successfully! \n Resumed at epoch {self.current_epoch}")
 
@@ -192,6 +191,12 @@ class Trainer:
         loss.backward()
         self.optimizer.step()
 
+        # Embeddings norm
+        norm = torch.norm(outputs, dim=-1).mean().item()
+        # gradient norm
+        grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), float('inf'))
+        stats.update({"embedding_norm": norm, "grad_norm": grad_norm})
+
         return loss.item(), stats
     
     @torch.no_grad()
@@ -208,12 +213,12 @@ class Trainer:
             
             total_loss += loss.item()
             total_batches += 1
-        avg_loss = total-loss /total_batches
+        avg_loss = total_loss /total_batches
 
         wandb.log({
                 "eval/loss": avg_loss,
                 "epoch": self.current_epoch,
-            })
+            }, step=self.global_step)
         
         logger.info(f"Eval loss: {avg_loss:.4f}")
         return {"eval/loss": avg_loss}
@@ -256,24 +261,23 @@ class Trainer:
 
                 wandb.log({
                     "train/loss": loss, 
-                    "gloabl_step": self.global_step, 
-                    "epoch": epoch,
                     **{f"train/{k}": v for k, v in stats.items()}
-                })
+                }, step=self.global_step)
                 
                 progress_bar.set_description(f"Epoch {epoch+1} Loss {loss:.4f}")
                 progress_bar.update(1)
 
             avg_train_loss = epoch_loss / len(self.train_loader)
             wandb.log({
-                "train/epoch_loss": avg_train_loss, 
-                "gloabl_step": self.global_step, 
-                "epoch": epoch
-            })
+                "epoch": epoch,
+                "train/epoch_loss": avg_train_loss
+            }, step=self.global_step)
+
+
 
             if self.scheduler:
                 self.scheduler.step()
-                wandb.log({"train/lr": self.optimizer.param_groups[0]["lr"]})
+                wandb.log({"train/lr": self.optimizer.param_groups[0]["lr"]}, step=self.global_step)
             
             # Evaluation checkpoint
             if (epoch + 1) % self.cfg.eval_frequency == 0:
@@ -288,9 +292,12 @@ class Trainer:
                         "eval/recall_head": recall_head,
                         "eval/recall_body": recall_body
                     })
+                    
+                    eval_loss = recall_head["recall@1"] if isinstance(recall_head, dict) else recall_head
 
-                    eval_loss = recall_head[0] if isinstance(recall_head, list) else recall_head # Recall@1 as benchmark
-                
+                    logger.debug(f"recall_head: {recall_head}")
+                    logger.debug(f"eval_loss: {eval_loss}")
+
                 else:
                     encoder = model.encoder
                     
@@ -318,16 +325,16 @@ class Trainer:
                 }
                 for k, v in eval_metrics.items():
                     if isinstance(v, list): # recall/topk
-                        for i, val in enumerate(v):
+                        for i, val in v:
                             wandb_logs[f"{k}/{i}"] = val
                     else:
                          wandb_logs[k] = v
-                wandb.log(wandb_logs)
+                wandb.log(wandb_logs, step=self.global_step)
 
-                self.save_checkpoint(eval_loss)
+                is_best = self.save_checkpoint(eval_loss)
 
                 if self.early_stopping_patience:
-                    if eval_loss > self.best_eval_loss:
+                    if is_best:
                         self.early_stop_counter = 0
                     else:
                         self.early_stop_counter += 1

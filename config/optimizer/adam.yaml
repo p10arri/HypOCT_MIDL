@@ -4,6 +4,11 @@ lr_table:
       euclidean: 0.01
       spherical: 0.008
       hyperbolic: 0.005
+    
+    resnet:
+      euclidean: 3e-5
+      spherical: 0.008
+      hyperbolic: 0.005
       
     vit:
       euclidean: 3e-5

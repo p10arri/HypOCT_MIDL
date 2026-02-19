@@ -1,0 +1,8 @@
+name: resnet
+
+encoder:
+  params:
+    model_name: resnet50
+    num_classes: ${data.num_classes}
+    pretrained: true
+    drop_rate: 0.2 

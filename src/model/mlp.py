@@ -20,7 +20,7 @@ class MLPClassifier(nn.Module):
             nn.ReLU(inplace=True),
             nn.Dropout(self.dropout_rate),
             nn.Linear(self.hidden_dim, self.hidden_dim // 2),
-            nn.ReLU(inplace=True),
+            nn.LayerNorm(self.hidden_dim // 2),
         )
         
         self.head = nn.Linear(self.hidden_dim // 2, self.num_classes)

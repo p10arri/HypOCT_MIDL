@@ -12,6 +12,7 @@ class EncoderVariant(Enum):
     MLP = 'mlp'
     DINO = 'vit_base'
     VIT = 'vit_small'
+    RESNET = "resnet"
 
 class TrainingMode(Enum):
     SUPERVISED = False

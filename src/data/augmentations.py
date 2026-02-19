@@ -17,29 +17,29 @@ import random
 
 from src.utils.enums import Augmentation
 
-def get_augmentations(aug_mode:str, two_views:bool):
+def get_augmentations(transform_size:int, aug_mode:str, two_views:bool):
     mode = Augmentation(aug_mode)
     if mode == Augmentation.NORMAL:
-        train_aug = NormalTrainTransform(two_views=two_views)
+        train_aug = NormalTrainTransform(transform_size=transform_size, two_views=two_views)
     elif mode == Augmentation.HEAVY:
-        train_aug = HeavyTrainTransform(two_views=two_views)
+        train_aug = HeavyTrainTransform(transform_size=transform_size, two_views=two_views)
     
     else:
         raise ValueError(f"Unsupported augmentation mode: {aug_mode}")
 
-    test_aug = TestTransform()
+    test_aug = TestTransform(transform_size=transform_size)
     return train_aug, test_aug
 
 
 class NormalTrainTransform(object):
-    def __init__(self, two_views: bool = False):
+    def __init__(self, transform_size=224, two_views: bool = False):
         self.two_views = two_views
 
         self.transform = transforms.Compose([
             transforms.ToPILImage(),
             transforms.Lambda(lambda x: x.convert('RGB')), # duplicate channel if grayscale -> compatibility with ImageNet
             transforms.RandomResizedCrop(
-                224,
+                transform_size,
                 scale=(0.2, 1.0),
                 interpolation=InterpolationMode.BICUBIC,
             ),
@@ -81,14 +81,14 @@ class Solarization(object):
             return img
 
 class HeavyTrainTransform(object):
-    def __init__(self, two_views=False):
+    def __init__(self, transform_size=224, two_views=False):
         self.two_views = two_views
         self.transform = transforms.Compose(
             [
                 transforms.ToPILImage(),
                 transforms.Lambda(lambda x: x.convert('RGB')), # duplicate channel if grayscale -> compatibility with ImageNet
                 transforms.RandomResizedCrop(
-                    224, scale=(0.5, 1.0), interpolation=InterpolationMode.BICUBIC, # mod -> bigger crop avoid background only imgs
+                    transform_size, scale=(0.5, 1.0), interpolation=InterpolationMode.BICUBIC, # mod -> bigger crop avoid background only imgs
                 ),
                 transforms.RandomHorizontalFlip(p=0.5),
                 transforms.RandomApply(
@@ -113,7 +113,7 @@ class HeavyTrainTransform(object):
                 transforms.ToPILImage(),
                 transforms.Lambda(lambda x: x.convert('RGB')), # duplicate channel if grayscale -> compatibility with ImageNet
                 transforms.RandomResizedCrop(
-                    224, scale=(0.5, 1.0), interpolation=InterpolationMode.BICUBIC # mod -> bigger crop avoid background only imgs
+                    transform_size, scale=(0.5, 1.0), interpolation=InterpolationMode.BICUBIC # mod -> bigger crop avoid background only imgs
                 ),
                 transforms.RandomHorizontalFlip(p=0.5),
                 transforms.RandomApply(
@@ -141,15 +141,18 @@ class HeavyTrainTransform(object):
             return self.transform(sample)
     
 class TestTransform(object):
-    def __init__(self):
+    def __init__(self, transform_size=224):
+            # slightly larger resize to maintain aspect ratio before crop
+            resize_dim = int((256 / 224) * transform_size)
+
             self.transform = transforms.Compose([
                 transforms.ToPILImage(),                 
                 transforms.Lambda(lambda x: x.convert('RGB')),
                 transforms.Resize(
-                    256,
+                    resize_dim, # Dynamic resize
                     interpolation=InterpolationMode.BICUBIC,
                 ),
-                transforms.CenterCrop(224),
+                transforms.CenterCrop(transform_size),  # Final output will be 64x64
                 transforms.ToTensor(),
                 transforms.Normalize(
                     mean=[0.485, 0.456, 0.406],  # ImageNet

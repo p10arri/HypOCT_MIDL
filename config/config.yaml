@@ -1,6 +1,6 @@
 defaults:
   - space: euclidean            # options: euclidean, spherical, hyperbolic
-  - model: mlp                  # options: mlp, vit, dino
+  - model: resnet                  # options: mlp, resnet, vit, dino
   - augmentations: normal       # options: normal, heavy
   - optimizer: adam
   - _self_
@@ -13,7 +13,7 @@ simsiam: False              # True for SimSiam, False for supervised/contrastive
 
 seed: 42
 image_size: [224, 224]
-epochs: 200
+epochs: 500
 eval_frequency: 5
 early_stopping_patience: 10        # options: null or integer. Stop if no improvement in 'patience' evaluation epochs
 save_checkpoint_enabled: true
@@ -21,10 +21,12 @@ resume_from: null         # path or null to start fresh
 
 data:
   dataset: "nineclasses"
+  image_size: 224
   batch_size: 256
   num_workers: 4
   pin_memory: True
   num_classes: 9
+  
 
   sampling:
     m_per_class: 4 # value for UniqueSubsetSampler
@@ -59,4 +61,4 @@ wandb:
   run_name: ${experiment}
   mode: online                            # options: online, offline, disabled
   notes: ${hydra:job.override_dirname}
-  resume: allow                           # 'allow' enables resuming previous runs
+  resume: never                           # 'allow' enables resuming previous runs or "never"
