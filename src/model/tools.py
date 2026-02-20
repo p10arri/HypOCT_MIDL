@@ -1,27 +1,51 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
+
+from src.utils.enums import Space
 
 class NormLayer(nn.Module):
     def forward(self, x):
         return F.normalize(x, p=2, dim=1)
     
+# class ModelConstructor(nn.Module):
+#     def __init__(self, backbone, head):
+#         '''  Wrapper class for combining a transformer-based backbone and a head module.
+#             Integrates a normalization layer into the forward pass.
+#         '''
+#         super(ModelConstructor, self).__init__()
+#         self.backbone = backbone
+#         self.head = head
+#         self.norm = NormLayer()
+
+#     def forward(self, x, skip_head=False):
+#         x = self.backbone(x)
+#         if type(x) == tuple:
+#             x = x[0]
+            
+#         if not skip_head:
+#             x = self.head(x)
+#         else:
+#             x = self.norm(x)
+#         return x
+
 class ModelConstructor(nn.Module):
-    def __init__(self, backbone, head):
-        '''  Wrapper class for combining a transformer-based backbone and a head module.
-            Integrates a normalization layer into the forward pass.
-        '''
+    def __init__(self, backbone, head, space: Space = Space.EUCLIDEAN):
         super(ModelConstructor, self).__init__()
         self.backbone = backbone
         self.head = head
+        self.space = space
         self.norm = NormLayer()
 
     def forward(self, x, skip_head=False):
         x = self.backbone(x)
-        if type(x) == tuple:
+        
+        # ViT/DINO/timm outputs can be tuples
+        if isinstance(x, (tuple, list)):
             x = x[0]
-            
-        if not skip_head:
-            x = self.head(x)
-        else:
-            x = self.norm(x)
-        return x
+        if skip_head:
+            if self.space == Space.EUCLIDEAN:
+                return x #  raw features
+            # Only normalize if we are in Spherical/Hyperbolic
+            return self.norm(x)         
+        return self.head(x)

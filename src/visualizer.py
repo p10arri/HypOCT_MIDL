@@ -1,6 +1,8 @@
 import matplotlib.pyplot as plt
 from sklearn.decomposition import PCA
+import numpy as np
 
+from src.utils.enums import Space
 class EmbeddingVisualizer:
     def __init__(self, space: Space, hyp_c: float = 1.0):
         self.space = space
@@ -8,7 +10,7 @@ class EmbeddingVisualizer:
 
     def plot_embeddings(self, embs: np.ndarray, labels: np.ndarray, path: str, title: str = "Embedding Projection"):
         """Main plotting entry point."""
-        # 1. Dimension reduction to 2D
+        # Dimension reduction to 2D
         if embs.shape[1] > 2:
             reducer = PCA(n_components=2)
             embs_2d = reducer.fit_transform(embs)

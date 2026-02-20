@@ -21,7 +21,7 @@ from src.utils.enums import (
 @hydra.main(config_path="config", config_name="config.yaml", version_base="1.3")
 def main(cfg: DictConfig):
     seed_all(cfg.seed)
-    logger.info(f"Starting experiment: {cfg.experiment}")
+    logger.info(f"Starting Training of Experiment: {cfg.experiment}")
 
     space = Space(cfg.space.name)
     model_variant = EncoderVariant(cfg.model.name)
@@ -58,16 +58,24 @@ def main(cfg: DictConfig):
     loss_fn = get_loss(cfg)
 
     mode_key = training_mode.name.lower()
+
+    # Get learning rate
     try:
-        lr_entry = cfg.optimizer.lr_table[mode_key][model_variant.value][space.value]
-    except KeyError:
+        mode_key = training_mode.name.lower() 
+        space_key = space.value 
+        
+        lr = cfg.model.optimizer_params[mode_key][space_key]
+        
+    except Exception:
+        available_params = OmegaConf.to_container(cfg.model.optimizer_params)
         raise KeyError(
-            f"LR Table lookup failed for: Mode={mode_key}, Model={model_variant.value}, Space={space.value}. "
-            f"Check adam.yaml structure!"
-        )
+            f"Could not find LR for mode='{mode_key}' and space='{space_key}' "
+            f"in {cfg.model.name}.yaml. Available optimizer_params: {available_params}"
+            )
+
     optimizer = torch.optim.AdamW(
         model.parameters(), 
-        lr=lr_entry, 
+        lr=lr, 
         weight_decay=cfg.optimizer.weight_decay
     )
     trainer = Trainer(

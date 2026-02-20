@@ -1,41 +1,4 @@
-lr_table:
-  supervised:
-    mlp:
-      euclidean: 0.01
-      spherical: 0.008
-      hyperbolic: 0.005
-    
-    resnet:
-      euclidean: 3e-5
-      spherical: 0.008
-      hyperbolic: 0.005
-      
-    vit:
-      euclidean: 3e-5
-      spherical: 3e-5
-      hyperbolic: 3e-5
-      
-    dino:
-      euclidean: 1e-5
-      spherical: 1e-5
-      hyperbolic: 1e-5
-      
-  simsiam:
-    mlp:
-      euclidean: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
-      spherical: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
-      hyperbolic: {'encoder': 5e-6, 'projector': 2e-5, 'predictor': 1e-4, 'riemann_head': 5e-6}
-      
-    vit:
-      euclidean: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
-      spherical: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
-      hyperbolic: {'encoder': 5e-6, 'projector': 2e-5, 'predictor': 1e-4, 'riemann_head': 5e-6}
-      
-    dino:
-      euclidean: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
-      spherical: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
-      hyperbolic: {'encoder': 5e-6, 'projector': 2e-5, 'predictor': 1e-4, 'riemann_head': 5e-6}
-      
+name: adam
 weight_decay: 0.01
 simsiam:
   warmup_lr: 10

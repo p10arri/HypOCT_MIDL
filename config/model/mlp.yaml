@@ -9,3 +9,14 @@ encoder:
     num_classes: ${data.num_classes}
     hidden_dim: 256
     dropout: 0.4
+
+optimizer_params:
+    supervised:
+      euclidean: 0.01
+      spherical: 0.008
+      hyperbolic: 0.005
+    simsiam:
+      euclidean: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
+      spherical: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
+      hyperbolic: {'encoder': 5e-6, 'projector': 2e-5, 'predictor': 1e-4, 'riemann_head': 5e-6}
+      
