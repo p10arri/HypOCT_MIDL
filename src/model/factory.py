@@ -3,8 +3,8 @@ import torch.nn as nn
 from src.utils.enums import EncoderVariant, TrainingMode
 from src.model.mlp import MLPClassifier
 from src.model.resnet import Resnet50Classifier
-# from src.model.vit import ViT_s
-# from src.model.dino import DINO
+from src.model.vit import ViT
+from src.model.dino import DINO
 # from .wrappers import SiameseWrapper
 
 def get_model(cfg) -> nn.Module:

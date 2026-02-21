@@ -4,6 +4,25 @@ import torch.nn.functional as F
 
 from src.utils.enums import Space
 
+def freeze_patch_embed(model: nn.Module):
+    
+    '''Freeze the linear projection for patch embeddings. 
+    Code extracted from https://github.com/htdt/hyp_metric/blob/master/model.py
+
+    Args:
+        model (nn.Module): Model to freeze layer
+        num_block (int): The number of transformer blocks (from the start of model.blocks) 
+            to freeze. The patch embedding and positional dropout layers are always frozen.
+    '''
+    def _freeze_module(m):
+        """Set requires_grad=False for all parameters of mod (no-op if mod is None)."""
+        for param in m.parameters():
+            param.requires_grad = False
+
+        # Freeze patch embedding and positional dropout if they exist
+        _freeze_module(model.patch_embed)
+        _freeze_module(model.pos_drop)
+        
 class NormLayer(nn.Module):
     def forward(self, x):
         return F.normalize(x, p=2, dim=1)

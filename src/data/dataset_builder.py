@@ -214,15 +214,21 @@ class NineClassesDatasetLoader:
         if self.train_dataset is None:
             self.build_datasets()
 
-        train_loader = DataLoader(
-            self.train_dataset,
-            batch_size=self.batch_size if batch_sampler is None else None,
-            shuffle=(sampler is None and batch_sampler is None),
-            sampler=sampler,
-            batch_sampler=batch_sampler,
-            num_workers=self.num_workers,
-            pin_memory=self.pin_memory
-        )
+        loader_args = {
+            "dataset": self.train_dataset,
+            "num_workers": self.num_workers,
+            "pin_memory": self.pin_memory,
+        }
+        if batch_sampler is not None:
+            loader_args["batch_sampler"] = batch_sampler
+        else:
+            loader_args["batch_size"] = self.batch_size
+            loader_args["sampler"] = sampler
+            loader_args["shuffle"] = (sampler is None) # Shuffle if no custom sampler
+            loader_args["drop_last"] = self.drop_last
+
+        train_loader = DataLoader(**loader_args)
+
 
         val_loader = DataLoader(
             self.val_dataset, batch_size=self.batch_size, shuffle=False,

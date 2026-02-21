@@ -18,6 +18,7 @@ class ViT(nn.Module):
         hyp_c: float = 1.0, 
         clip_radius: float = 2.3, 
         freeze: bool = True,
+        pretrained: bool = True, 
         device: torch.device | str = 'cuda'
     ):
         super(ViT, self).__init__()
@@ -29,7 +30,7 @@ class ViT(nn.Module):
         self.hyp_c = hyp_c
         self.clip_radius = clip_radius
 
-        backbone = timm.create_model(encoder_version, pretrained=True, cache_dir="./cached_models/")
+        backbone = timm.create_model(encoder_version, pretrained=pretrained)
         
         # use ViT as a feature extractor
         self._remove_original_heads(backbone)

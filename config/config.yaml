@@ -61,4 +61,4 @@ wandb:
   run_name: ${experiment}
   mode: online                            # options: online, offline, disabled
   notes: ${hydra:job.override_dirname}
-  resume: never                           # 'allow' enables resuming previous runs or "never"
+  resume: allow                           # 'allow' enables resuming previous runs or "never"
