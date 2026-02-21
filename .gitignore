@@ -4,4 +4,12 @@ OPTIMA/processed/nineclasses/test/
 OPTIMA/processed/nineclasses/val/
 OPTIMA/processed/nineclasses/train/
 wandb/
-results/
+
+# Ignore hydra configs and models
+results/**/.hydra/hydra.yaml
+results/**/.hydra/overrides.yaml
+results/**/models/
+results/**/main.log
+
+
+

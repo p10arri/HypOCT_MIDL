@@ -337,10 +337,12 @@ class Evaluator:
                                   out=np.zeros_like(cm.diagonal(), dtype=float), 
                                   where=cm.sum(axis=1) != 0)
         
+        mean_acc = (y_true == y_pred).mean()
         per_class_recall = recall_score(y_true, y_pred, average=None)
         
         return {
             "accuracy_per_class": per_class_acc,
+            "mean_accuracy": mean_acc,
             "recall_per_class": per_class_recall,
             "confusion_matrix": cm
         }

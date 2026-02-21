@@ -174,6 +174,7 @@ def save_results_to_csv(results: dict, metadata: dict, output_path: str):
     for i, rec in enumerate(results.get("recall_per_class", [])):
         row[f"class_{i}_recall"] = rec
 
+    row[f"mean_accuracy"] = results.get("mean_accuracy", 0.0)
     # Add Mann-Whitney Results
     stat_tests = results.get("statistical_tests", {})
     for class_id, test_res in stat_tests.items():
