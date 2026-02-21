@@ -11,6 +11,7 @@ from loguru import logger
 import numpy as np
 from scipy import stats
 from sklearn.metrics import recall_score, roc_auc_score, confusion_matrix
+from sklearn.neighbors import KNeighborsClassifier
 
 from src.utils.hyperbolic_function import HyperbolicSpace
 from src.utils.enums import Space
@@ -85,7 +86,7 @@ class Evaluator:
         correct = (T_expanded == Y_topk).any(dim=1).float()  # [num_samples]
         return correct.mean().item()
 
-    def _recall_klist(
+    def _recall_dict(
         self, 
         x_emb: torch.Tensor, 
         y_emb: torch.Tensor, 
@@ -120,7 +121,7 @@ class Evaluator:
         """Standard Recall@K evaluation."""
         logger.debug("Running Recall@K evaluation")
         emb, labels = self.get_embeddings(model, dataloader)
-        recalls = self._recall_klist(emb, labels, return_dict=True)
+        recalls = self._recall_dict(emb, labels, return_dict=True)
 
         return {f"recall@{k}": r for k, r in zip(self.k_list, recalls)}
     
@@ -132,8 +133,8 @@ class Evaluator:
         emb_head, labels = self.get_embeddings(model, dataloader, skip_head=False)
         emb_body, _ = self.get_embeddings(model, dataloader, skip_head=True)
 
-        recall_head = self._recall_klist(emb_head, labels, return_dict=True)
-        recall_body = self._recall_klist(emb_body, labels, return_dict=True)
+        recall_head = self._recall_dict(emb_head, labels, return_dict=True)
+        recall_body = self._recall_dict(emb_body, labels, return_dict=True)
 
         return recall_head, recall_body, emb_head, emb_body
 
@@ -207,7 +208,7 @@ class Evaluator:
             one_hot_label.view(feature.size(0), -1, classes) * sim_weight.unsqueeze(dim=-1),
             dim=1,
         )
-        return pred_scores.argsort(dim=-1, descending=True)
+        return pred_scores.argsort(dim=-1, descending=True), pred_scores
 
     @torch.no_grad()
     def evaluate_knn(
@@ -246,7 +247,7 @@ class Evaluator:
             feature = model(x)
             feature = nn.functional.normalize(feature, dim=1)
 
-            pred_labels = self.knn_predict(
+            pred_labels,_ = self.knn_predict(
                 feature, feature_bank, feature_labels, classes, knn_k, knn_t
             )
 
@@ -255,35 +256,61 @@ class Evaluator:
             top5 += (pred_labels[:, :5] == y.unsqueeze(dim=-1)).any(dim=-1).float().sum().item()
         
         return {"knn-top1": 100 * top1 / total, "knn-top5": 100 * top5 / total}
-
+    
     @torch.no_grad()
     def evaluate_full_diagnostics(self, model: nn.Module, dataloader: DataLoader) -> Dict[str, Any]:
-        """
-        Orchestrates the full diagnostic suite.
-        """
-        logger.info("Executing full diagnostic suite...")
-        
-        # 1. Collect all raw data
-        logits, embs, labels = self._collect_results(model, dataloader)
-        probs = torch.softmax(logits, dim=1).numpy()
-        preds = torch.argmax(logits, dim=1).numpy()
-        labels_np = labels.numpy()
-        embs_np = embs.numpy()
+        logger.info("Executing full diagnostic...")
 
-        # 2. Compute Metric Groups
-        class_stats = self._compute_per_class_metrics(labels_np, preds)
-        global_stats = self._compute_global_metrics(labels_np, probs)
-        stat_tests = self._perform_mann_whitney_tests(embs_np, labels_np)
+        logits, embs, labels = self._collect_results(model, dataloader)
+        # Compute Recall
+        res_head = self._recall_dict(embs, labels, return_dict=True)
+        res_body = self._recall_dict(logits, labels, return_dict=True)
+
+        # recall@1 -> head_recall@1
+        recall_head = {f"head_{k}": v for k, v in res_head.items()}
+        recall_body = {f"body_{k}": v for k, v in res_body.items()}
+
+        # Generate probabilities via knn_predict
+        embs_norm = nn.functional.normalize(embs, dim=1).to(self.device)
+        
+        # [N, NumClasses] tensor of probabilities
+        # Using knn_k=20 and knn_t=0.1 (standard temperature)
+        num_classes = len(torch.unique(labels))
+        _, knn_preds = self.knn_predict(
+            feature=embs_norm,
+            feature_bank=embs_norm.t(),
+            feature_labels=labels.to(self.device),
+            classes=num_classes,
+            knn_k=20,
+            knn_t=0.1
+        )
+        # Get probabilities
+        knn_probs = knn_preds / (knn_preds.sum(dim=-1, keepdim=True) + 1e-8)
+        probs_np = knn_probs.cpu().numpy()
+
+        # Predictions for Confusion Matrix
+        preds_np = torch.argmax(knn_probs, dim=-1).cpu().numpy()
+
+        labels_np = labels.numpy()
+
+        # Metrics using kNN results
+        class_stats = self._compute_per_class_metrics(labels_np, preds_np)
+        global_stats = self._compute_global_metrics(labels_np, probs_np)
+
+        stat_tests = self._perform_mann_whitney_tests(embs.numpy(), labels_np)
 
         return {
+            **recall_head, 
+            **recall_body,
             **class_stats,
             **global_stats,
             "statistical_tests": stat_tests,
-            "raw": {"embs": embs_np, "labels": labels_np}
+            "raw": {"embs": embs, "labels": labels, "logits": logits}
         }
 
+
     def _collect_results(self, model: nn.Module, dataloader: DataLoader) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Handles the inference loop to collect logits, embeddings, and labels."""
+        """Collect logits, embeddings, and labels."""
         model.eval()
         all_logits, all_embs, all_labels = [], [], []
 
@@ -291,8 +318,6 @@ class Evaluator:
             x = batch["img"].to(self.device)
             y = batch["label"]
             
-            # Extract both representations in a single pass if possible
-            # or sequential calls depending on your model architecture
             logits = model(x, skip_head=False)
             embs = model(x, skip_head=True)
 
@@ -322,10 +347,21 @@ class Evaluator:
 
     @staticmethod
     def _compute_global_metrics(y_true: np.ndarray, y_probs: np.ndarray) -> Dict[str, float]:
-        """Calculates overall model performance metrics."""
+        """Calculates overall model performance metrics with label alignment."""
         try:
-            m_roc = roc_auc_score(y_true, y_probs, multi_class='ovr', average='macro')
-        except ValueError as e:
+            # Filter classes to avoid the column mismatch
+            present_classes = np.unique(y_true)
+            if len(present_classes) < 2:
+                return {"mean_roc_auc": 0.0}
+            
+            m_roc = roc_auc_score(
+                y_true, 
+                y_probs, 
+                multi_class='ovr', 
+                average='macro',
+                labels=present_classes 
+            )
+        except Exception as e:
             logger.warning(f"ROC calculation skipped: {e}")
             m_roc = 0.0
             
