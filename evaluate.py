@@ -133,7 +133,7 @@ def run_evaluation(experiment_name: str):
     viz_path = viz_dir / "embedding_projection.png"
     
     visualizer.plot_embeddings(
-        results["raw"]["embs"], 
+        results["raw"]["logits"], 
         results["raw"]["labels"], 
         path=str(viz_path),
     )
@@ -150,7 +150,7 @@ def run_evaluation(experiment_name: str):
     # Plot 3: Inter-Class distance
     dist_enc_path = viz_dir / "class_distances_encoder.png"
     visualizer.plot_interclass_distances(
-        embs=results["raw"]["embs"].numpy(),
+        embs=results["raw"]["logits"].numpy(),
         labels=results["raw"]["labels"].numpy(),
         class_names=class_names,
         path=str(dist_enc_path),

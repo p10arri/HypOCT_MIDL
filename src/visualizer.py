@@ -50,12 +50,25 @@ class Visualizer:
         # Dimension reduction
         if embs.shape[1] > 2:
             if self.space == Space.HYPERBOLIC:
-                # Use the specialized hyperboloid metric from old code
-                reducer = umap.UMAP(n_components=2, output_metric='hyperboloid', random_state=1337)
-            if self.space == Space.SPHERICAL:
-                reducer = umap.UMAP(n_components=2, output_metric='cosine', random_state=1337)
+                reducer = umap.UMAP(
+                    n_components=2, 
+                    output_metric='hyperboloid', 
+                    n_neighbors=50,         # Broad view to see across the disk
+                    min_dist=0.1, 
+                    densmap=False,           #  Non-Euclidean output metric not supported for densMAP
+                    random_state=1337
+                )
+            elif self.space == Space.SPHERICAL:
+                reducer = umap.UMAP(
+                    n_components=2, 
+                    metric='cosine',        # Critical for spherical input
+                    n_neighbors=50,         # Broad view to see across the sphere
+                    min_dist=0.3,           # Spread points out
+                    densmap=True,           # Preserves local density better
+                    random_state=1337
+                )
             else:
-                reducer = umap.UMAP(n_components=2, output_metric='euclidean', random_state=1337)
+                reducer = umap.UMAP(n_components=2, metric='euclidean', random_state=1337)
             
             embs_2d = reducer.fit_transform(embs)
         else:
@@ -65,17 +78,15 @@ class Visualizer:
         
         # Projections
         if self.space == Space.HYPERBOLIC:
-            # Apply the Hyperboloid to Poincare mapping from old code
-            # z = sqrt(1 + x^2 + y^2)
-            # disk_x = x / (1 + z)
             embs_2d = self._project_hyperboloid_to_poincare(embs_2d)
-            self._setup_poincare_disk(ax)
+            self._setup_circular_boundary(ax, is_poincare=True)
         
-        elif self.space == Space.SPHERICAL:
-            # Visualize on normalized unit circle for spherical
+        if self.space == Space.SPHERICAL:
+            #TODO: All embeddings in the border. Improve it!!
             norms = np.linalg.norm(embs_2d, axis=1, keepdims=True)
-            embs_2d = embs_2d / (norms + 1e-7)
-            self._setup_circular_boundary(ax, title="Spherical Surface (2D Projection)")
+            embs_2d = embs_2d / (norms + 1e-8)
+            
+            self._setup_circular_boundary(ax, is_poincare=False)
 
         # Render plot
         scatter = ax.scatter(embs_2d[:, 0], embs_2d[:, 1], c=labels, 
@@ -102,20 +113,25 @@ class Visualizer:
         plt.savefig(path, bbox_inches='tight', dpi=300)
         plt.close()
 
-    def _setup_circular_boundary(self, ax, title: str):
-        """Draws a unit circle boundary and fixes aspect ratio."""
-        boundary = plt.Circle((0, 0), 1.0, color='gray', fill=False, 
-                               linewidth=1, linestyle='--', alpha=0.5, zorder=1)
+    def _setup_circular_boundary(self, ax, is_poincare: bool = False):
+        """Draws a reference circle for geometry context."""
+        color = 'black' if is_poincare else 'gray'
+        style = '-' if is_poincare else '--'
+        alpha = 1.0 if is_poincare else 0.5
+        
+        boundary = plt.Circle((0, 0), 1.0, color=color, fill=False, 
+                               linewidth=2, linestyle=style, alpha=alpha, zorder=0)
         ax.add_patch(boundary)
         
+        # Ensure the view covers the circle
         limit = 1.1
         ax.set_xlim(-limit, limit)
         ax.set_ylim(-limit, limit)
         ax.set_aspect('equal')
-        
+        ax.axis("off")
+
     def _project_hyperboloid_to_poincare(self, embs_2d: np.ndarray) -> np.ndarray:
         """
-        Implements the math from the old code:
         Maps points from the Hyperboloid model to the Poincare Disk.
         """
         x, y = embs_2d[:, 0], embs_2d[:, 1]

@@ -291,6 +291,11 @@ class Evaluator:
         logits, embs, labels = self._collect_results(model, dataloader)
         num_classes = len(torch.unique(labels))
         
+        # print(f"logits.shape, embs.shape = {logits.shape, embs.shape}")
+        # print(f"Logits contain NaN: {torch.isnan(logits).any()}")
+        # print(f"Logits contain Inf: {torch.isinf(logits).any()}")
+        # print(f"Logits Mean: {logits.mean().item()}, Std: {logits.std().item()}")
+        
         # Prepare for kNN (Move to device)
         embs_dev = embs.to(self.device)
         labels_dev = labels.to(self.device)
@@ -320,12 +325,16 @@ class Evaluator:
         class_stats = self._compute_per_class_metrics(labels_np, preds_np)
         global_stats = self._compute_global_metrics(labels_np, probs_np)
         
-        # Compute Recall (Metric Learning standard)
-        res_head = self._recall_dict(embs, labels, return_dict=True)
+        # Compute Recall
+        res_head = self._recall_dict(logits, labels, return_dict=True)
         recall_head = {f"head_{k}": v for k, v in res_head.items()}
+
+        res_body = self._recall_dict(embs, labels, return_dict=True)
+        recall_body = {f"body_{k}": v for k, v in res_body.items()}
 
         return {
             **recall_head, 
+            **recall_body,
             **class_stats,
             **global_stats,
             "raw": {"embs": embs, "labels": labels, "logits": logits}
