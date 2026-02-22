@@ -1,9 +1,13 @@
 
 import os
 import numpy as np
+from typing import Optional
+from pathlib import Path
+from loguru import logger
 
 import matplotlib.pyplot as plt
 from sklearn.decomposition import PCA
+
 
 import seaborn as sns
 import pandas as pd
@@ -13,10 +17,33 @@ import umap
 
 from src.utils.enums import Space
 
-class EmbeddingVisualizer:
-    def __init__(self, space: Space, hyp_c: float = 1.0):
+class Visualizer:
+    def __init__(self, space: Space, encoder_version:Optional[str] = None, hyp_c: float = 1.0, simsiam=False):
         self.space = space
         self.hyp_c = hyp_c
+        self.encoder_version = encoder_version
+        self.modelspace = self._get_modelspace_name(simsiam)
+
+    def _get_modelspace_name(self, is_simsiam: bool) -> str:
+        """
+        Generates the standard experiment string used for folder names and baselines.
+        Example: 'SimsiamHypViT' or 'SphDINO'
+        """
+        # Prefix for Training Mode
+        prefix = "Simsiam" if is_simsiam else ""
+        
+        # Geometry Abbreviation
+        geo_map = {
+            Space.HYPERBOLIC: "Hyp",
+            Space.SPHERICAL: "Sph",
+            Space.EUCLIDEAN: "Euc"
+        }
+        geo = geo_map.get(self.space, "")
+        
+        # Encoder (assuming self.encoder_version contains 'vit' or 'dino')
+        enc = str(self.encoder_version).upper() if self.encoder_version else ""
+        
+        return f"{prefix}{geo}{enc}"
 
     def plot_embeddings(self, embs: np.ndarray, labels: np.ndarray, path: str, title: str = "Embedding Projection"):
         """Main plotting entry point with support for Hyperbolic UMAP."""
@@ -51,7 +78,14 @@ class EmbeddingVisualizer:
         scatter = ax.scatter(embs_2d[:, 0], embs_2d[:, 1], c=labels, 
                             cmap='tab10', s=15, alpha=0.7, edgecolors='none')
         
-        ax.set_title(f"{title}\n({self.space.name} Space)", fontsize=14, fontweight='bold')
+        if self.space == Space.HYPERBOLIC:
+            subtitle = "Poincare Disk"
+        elif self.space == Space.SPHERICAL:
+            subtitle = "Spherical Plane"
+        else:
+            subtitle = "Euclidean plane"
+
+        ax.set_title(f"{title}\n for {self.modelspace} onto {subtitle}", fontsize=14, fontweight='bold')
         
         if self.space != Space.HYPERBOLIC:
             ax.grid(True, linestyle='--', alpha=0.6)
@@ -91,18 +125,15 @@ class EmbeddingVisualizer:
         ax.set_xlim(-limit, limit)
         ax.set_ylim(-limit, limit)
         ax.set_aspect('equal')
-
-    def plot_confusion_matrix(self, y_true: np.ndarray, y_pred: np.ndarray, class_names: list, path: str):
-        """Plots a normalized confusion matrix heatmap."""
-        cm = confusion_matrix(y_true, y_pred)
-        # Normalize by row (true labels)
-        cm_norm = cm.astype('float') / cm.sum(axis=1)[:, np.newaxis]
-        
+    
+    def plot_confusion_matrix(self, cm_norm: np.ndarray, class_names: list, path: str):
+        """Plots a confusion matrix using pre-normalized data."""
+        # Ensure it's a DataFrame for better labeling
         df_cm = pd.DataFrame(cm_norm, index=class_names, columns=class_names)
         
         plt.figure(figsize=(10, 8))
         sns.heatmap(df_cm, annot=True, fmt=".2f", cmap="Blues", cbar=True)
-        plt.title(f"Normalized Confusion Matrix\n({self.space.name})", fontsize=14, fontweight='bold')
+        plt.title(f"Normalized Confusion Matrix\n {self.modelspace}", fontsize=14, fontweight='bold')
         plt.ylabel("True Label")
         plt.xlabel("Predicted Label")
         
@@ -156,3 +187,77 @@ class EmbeddingVisualizer:
         # Hyperbolic distance formula for Poincare Disk (c=1.0)
         arg = 1 + 2 * sq_dist / ((1 - u_norm) * (1 - v_norm) + 1e-7)
         return np.arccosh(np.clip(arg, 1.0, 1e7))
+
+    def _load_baseline_cm(self, save_folder: str) -> np.ndarray:
+        """
+        Loads the Euclidean baseline confusion matrix of the specific encoder version.
+        """
+        file_name = f"baseline_cm_{self.encoder_version}_.npy"
+        path = Path(save_folder) / file_name
+        
+        if not path.exists():
+            raise FileNotFoundError(f"Baseline file not found at {path}. "
+                                    f"Ensure you ran the Euclidean experiment first.")
+        
+        logger.info(f"Loading baseline confusion matrix from {path}")
+        return np.load(path)
+
+    def plot_delta_confusion_matrix(
+        self, 
+        cm_baseline: np.ndarray, 
+        cm_experimental: np.ndarray, 
+        class_names: list, 
+        path: str,
+        title: Optional[str] = None,
+    ):
+        """
+        Plots the difference between the baseline (Euclidean) and experimental Confusion Matrix (CM).
+        
+        Logic: 
+        - Diagonal: Blue means the experimental model is MORE accurate.
+        - Off-Diagonal: Red means the experimental model is LESS confused.
+        """
+        if isinstance(cm_baseline, (str, Path)):
+            if self.encoder_version is None:
+                raise ValueError("encoder_version must be provided if cm_baseline is a path.")
+            cm_baseline = self._load_baseline_cm(str(cm_baseline))
+        
+        # Space check
+        if self.space == Space.EUCLIDEAN:
+            logger.warning("Generating a Delta CM for Euclidean vs Euclidean will result in all zeros.")
+
+        # Calculate delta
+        if not np.allclose(cm_experimental.sum(axis=1), 1.0, atol=1e-2):
+            print("not np.allclose(cm_experimental.sum(axis=1), 1.0, atol=1e-2)")
+            cm_experimental = cm_experimental.astype('float') / (cm_experimental.sum(axis=1)[:, np.newaxis] + 1e-8)
+
+        delta = cm_experimental - cm_baseline
+        df_delta = pd.DataFrame(delta, index=class_names, columns=class_names)
+        
+        plt.figure(figsize=(12, 10))
+        
+        # Colormap: RdBu (Red-White-Blue)
+        # Positive (Blue) = Experimental is higher (Good on diagonal)
+        # Negative (Red) = Experimental is lower (Good on off-diagonal)
+        sns.heatmap(
+            df_delta, 
+            annot=True, 
+            fmt=".2f", 
+            cmap="RdBu", 
+            center=0,
+            cbar_kws={'label': 'Difference (Experimental - Baseline)'}
+        )
+        
+        default_title = f"Geometric Gain for {self.modelspace}: {self.space.name} vs EUCLIDEAN"
+        plt.title(title or default_title, fontsize=14, fontweight='bold')
+        plt.ylabel("True Label")
+        plt.xlabel("Predicted Label")
+        
+        # Add explanatory text
+        plt.figtext(0.5, 0.01, 
+                    "Interpretation: Blue on diagonal = Improvement | Red off-diagonal = Reduced Confusion", 
+                    ha="center", fontsize=10, bbox={"facecolor":"orange", "alpha":0.1, "pad":5})
+
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        plt.savefig(path, bbox_inches='tight', dpi=300)
+        plt.close()

@@ -12,7 +12,7 @@ from src.data.augmentations import get_augmentations
 from src.model.factory import get_model
 
 from src.evaluator import Evaluator
-from src.visualizer import EmbeddingVisualizer
+from src.visualizer import Visualizer
 
 from src.utils.enums import Space, Augmentation, TrainingMode, NineClassesLabel
 
@@ -29,7 +29,6 @@ def run_evaluation(experiment_name: str):
 
     # Force disable deterministic algorithms to avoid the CuBLAS crash
     torch.use_deterministic_algorithms(False)
-    # This undoes what trainer.py did to the global state
     torch.backends.cudnn.deterministic = False
     torch.backends.cudnn.benchmark = True
 
@@ -37,6 +36,8 @@ def run_evaluation(experiment_name: str):
     base_path = Path("results") / experiment_name
     config_path = base_path / ".hydra" / "config.yaml"
     model_path = base_path / "models" / "best_model.pt"
+
+    baseline_dir = Path("results/baselines")
 
     if not config_path.exists():
         logger.error(f"Config not found at {config_path}. Is the experiment name correct?")
@@ -55,7 +56,10 @@ def run_evaluation(experiment_name: str):
 
     device = cfg.device
     space = Space(cfg.space.name)
+    encoder_version = cfg.model.encoder.params.encoder_variant
     training_mode = TrainingMode(cfg.simsiam)
+    
+    
 
     _, test_aug = get_augmentations(
         aug_mode=Augmentation.NORMAL.value, 
@@ -71,7 +75,6 @@ def run_evaluation(experiment_name: str):
         test_transform=test_aug
     )
     
-    _, _, test_ds = loader.build_datasets()
     _, _, test_loader = loader.build_dataloaders()
 
     model = get_model(cfg).to(device)
@@ -87,13 +90,21 @@ def run_evaluation(experiment_name: str):
         hyp_c=cfg.space.curvature
     )
     
-    visualizer = EmbeddingVisualizer(
+    visualizer = Visualizer(
         space=space,
-        hyp_c=cfg.space.curvature
+        hyp_c=cfg.space.curvature,
+        encoder_version=encoder_version,
+        simsiam=cfg.simsiam
     )
 
     # Get full diagnostic
     results = evaluator.evaluate_full_diagnostics(model, test_loader)
+    
+    # Baseline generation
+    if space == Space.EUCLIDEAN:
+        baseline_path = baseline_dir / f"baseline_cm_{encoder_version}_.npy"
+        evaluator.save_baseline_metrics(results, path=baseline_path)
+
     # Prepare metadata for the CSV
     metadata = {
         "experiment_name": experiment_name,
@@ -111,10 +122,11 @@ def run_evaluation(experiment_name: str):
     )
     save_results_to_csv(results, metadata, "results/evaluation_summary.csv")
 
+    # VISUALIZATION
+
     # Save visualizations back into the experiment's result folder
     viz_dir = base_path / "plots"
     viz_dir.mkdir(parents=True, exist_ok=True)
-
     class_names = [c.name for c in NineClassesLabel]
 
     # Plot 1: Embedding projection
@@ -124,16 +136,13 @@ def run_evaluation(experiment_name: str):
         results["raw"]["embs"], 
         results["raw"]["labels"], 
         path=str(viz_path),
-        title=f"Final Eval: {experiment_name}"
     )
 
-    # Plot 2: Normalized Confusion matrix
+    # Plot 2: Standard Confusion matrix
     cm_path = viz_dir / "confusion_matrix.png"
     # use argmax on logits for predictions
-    preds = torch.argmax(results["raw"]["logits"], dim=1).numpy()
     visualizer.plot_confusion_matrix(
-        y_true=results["raw"]["labels"].numpy(),
-        y_pred=preds,
+        cm_norm=results["confusion_matrix"],
         class_names=class_names,
         path=str(cm_path)
     )
@@ -148,6 +157,19 @@ def run_evaluation(experiment_name: str):
     )
 
     logger.info(f"All plots saved to: {viz_path}")
+
+    # Plot 4: Delta Confusion Matrix
+    if space != Space.EUCLIDEAN:
+        try:
+            visualizer.plot_delta_confusion_matrix(
+                cm_baseline=baseline_dir, 
+                cm_experimental=results["confusion_matrix"],
+                class_names=class_names,
+                path=str(viz_dir / "delta_geometric_gain.png"),
+            )
+            logger.success("Delta Confusion Matrix generated.")
+        except FileNotFoundError as e:
+            logger.warning(f"Could not generate Delta CM: {e}")
 
 
 
@@ -194,7 +216,39 @@ def save_results_to_csv(results: dict, metadata: dict, output_path: str):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate a experiment")
-    parser.add_argument("experiment", type=str, help="The name of the experiment folder in /results")
+    parser.add_argument("--experiment", type=str, default="all", help="Experiment folder name or 'all' to process the entire results directory."
+    )
     args = parser.parse_args()
 
-    run_evaluation(args.experiment)
+    results_path = Path("results")
+
+    if args.experiment != "all":
+        # Run a single specified experiment
+        run_evaluation(args.experiment)
+    else:
+        exp_folders = [
+            f.name for f in results_path.iterdir() 
+            if f.is_dir() and f.name != "baselines" and not f.name.startswith(".")
+        ]
+
+        if not exp_folders:
+            logger.error("No experiment folders found in /results")
+            sys.exit(1)
+
+        # Sort: Process Euclidean first so baselines exist for Delta CMs
+        def sort_priority(name):
+            return 0 if "euclidean" in name.lower() else 1
+            
+        exp_folders.sort(key=sort_priority)
+        
+        logger.info(f"Found {len(exp_folders)} experiments. Starting bulk evaluation...")
+        
+        for folder_name in exp_folders:
+            logger.info(f"{'='*20} Evaluating: {folder_name} {'='*20}")
+            try:
+                run_evaluation(folder_name)
+            except Exception as e:
+                logger.error(f"Failed to evaluate {folder_name}: {e}")
+                continue
+
+        logger.success("Bulk evaluation complete!")

@@ -9,10 +9,8 @@ class Space(Enum):
     HYPERBOLIC = "hyperbolic"
 
 class EncoderVariant(Enum):
-    MLP = 'mlp'
     DINO = 'dino'
     VIT = 'vit'
-    RESNET = "resnet"
 
 class TrainingMode(Enum):
     SUPERVISED = False

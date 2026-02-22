@@ -21,11 +21,7 @@ def get_model(cfg) -> nn.Module:
         except KeyError:
             raise ValueError(f"Space '{params['space']}' not found in Space Enum")
 
-    if model_variant == EncoderVariant.MLP:
-        backbone = MLPClassifier(**params)
-    elif model_variant == EncoderVariant.RESNET:
-        backbone = Resnet50Classifier(**params)
-    elif model_variant == EncoderVariant.DINO or model_variant == EncoderVariant.VIT:
+    if model_variant == EncoderVariant.DINO or model_variant == EncoderVariant.VIT:
         backbone = Transformer(**params)
     else:
         raise ValueError(f"Unsupported model variant: {model_variant}")

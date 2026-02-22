@@ -7,6 +7,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 from loguru import logger
+from pathlib import Path
 
 import numpy as np
 from scipy import stats
@@ -94,9 +95,11 @@ class Evaluator:
     ) -> Union[float, List[float]]:
         """Calculates recall@k for the k_list using space-specific distance metrics."""
         
+        x_emb = x_emb.to(self.device)
         if self.space == Space.HYPERBOLIC:
             hyp_space = HyperbolicSpace(c=self.hyp_c)
-            dist_m = torch.stack([-hyp_space.distance(x_emb[i : i + 1], x_emb) for i in range(len(x_emb))])
+            # dist_m = torch.stack([-hyp_space.distance(x_emb[i : i + 1], x_emb) for i in range(len(x_emb))])
+            dist_m = -hyp_space.distance(x_emb, x_emb)
         
         elif self.space == Space.SPHERICAL:
             # cosine similarity (dot product of normalized embs)
@@ -109,7 +112,9 @@ class Evaluator:
         dist_m = dist_m.cpu()
         y_emb = y_emb.cpu() 
         
-        _, topk_indices = dist_m.topk(1 + max(self.k_list), largest=True)
+        # Ensure no more neighbours than available are requested
+        max_k = min(len(x_emb)-1, max(self.k_list))
+        _, topk_indices = dist_m.topk(1 + max_k, largest=True)
         y_cur = y_emb[topk_indices[:, 1:]]
 
         # recall_list = [self._recall_at_k(y_emb, y_cur, k) for k in self.k_list]
@@ -179,35 +184,57 @@ class Evaluator:
     @staticmethod
     @torch.no_grad()
     def knn_predict(
-        feature: torch.Tensor,
-        feature_bank: torch.Tensor,
-        feature_labels: torch.Tensor,
+        queries: torch.Tensor,
+        bank: torch.Tensor,
+        bank_labels: torch.Tensor,
         classes: int,
         knn_k: int,
         knn_t: float,
-    ) -> torch.Tensor:
-        """Weighted kNN prediction logic."""
-        sim_matrix = torch.mm(feature, feature_bank)
+        space: Space = Space.EUCLIDEAN,
+        hyp_c: float = 0.0,
+        is_self_comparison: bool = True
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """
+        Predicts labels using kNN with geometry-aware distance metrics.
+        """
+        # Compute Similarity Matrix based on Geometry
+        if space == Space.HYPERBOLIC:
+            hyp = HyperbolicSpace(c=hyp_c)
+            # Distance -> Similarity: exp(-dist)
+            dist_m = hyp.distance(queries, bank)
+            sim_matrix = torch.exp(-dist_m)
+        elif space == Space.SPHERICAL:
+            # Cosine similarity
+            q_norm = nn.functional.normalize(queries, p=2, dim=1)
+            b_norm = nn.functional.normalize(bank, p=2, dim=1)
+            sim_matrix = torch.mm(q_norm, b_norm.t())
+        else:
+            # Euclidean dot product (on normalized embeddings)
+            q_norm = nn.functional.normalize(queries, p=2, dim=1)
+            b_norm = nn.functional.normalize(bank, p=2, dim=1)
+            sim_matrix = torch.mm(q_norm, b_norm.t())
+
+        # Mask Diagonal to prevent Data Leakage
+        if is_self_comparison:
+            eye_mask = torch.eye(sim_matrix.size(0), device=sim_matrix.device) * -1e9
+            sim_matrix = sim_matrix + eye_mask
+
+        # Weighted kNN
         sim_weight, sim_indices = sim_matrix.topk(k=knn_k, dim=-1)
+        sim_labels = torch.gather(bank_labels.expand(queries.size(0), -1), dim=-1, index=sim_indices)
         
-        sim_labels = torch.gather(
-            feature_labels.expand(feature.size(0), -1),
-            dim=-1,
-            index=sim_indices,
-        )
+        # Temperature scaling
         sim_weight = (sim_weight / knn_t).exp()
         
-        one_hot_label = torch.zeros(
-            feature.size(0) * knn_k, classes, device=feature.device
-        )
-        one_hot_label = one_hot_label.scatter(
-            dim=-1, index=sim_labels.view(-1, 1), value=1.0
-        )
+        # Aggregate votes
+        one_hot_label = torch.zeros(queries.size(0) * knn_k, classes, device=queries.device)
+        one_hot_label = one_hot_label.scatter(dim=-1, index=sim_labels.view(-1, 1), value=1.0)
         
         pred_scores = torch.sum(
-            one_hot_label.view(feature.size(0), -1, classes) * sim_weight.unsqueeze(dim=-1),
+            one_hot_label.view(queries.size(0), -1, classes) * sim_weight.unsqueeze(dim=-1),
             dim=1,
         )
+        
         return pred_scores.argsort(dim=-1, descending=True), pred_scores
 
     @torch.no_grad()
@@ -259,55 +286,50 @@ class Evaluator:
     
     @torch.no_grad()
     def evaluate_full_diagnostics(self, model: nn.Module, dataloader: DataLoader) -> Dict[str, Any]:
-        logger.info("Executing full diagnostic...")
+        logger.info(f"Executing full diagnostic for {self.space.name}...")
 
         logits, embs, labels = self._collect_results(model, dataloader)
-        # Compute Recall
-        res_head = self._recall_dict(embs, labels, return_dict=True)
-        res_body = self._recall_dict(logits, labels, return_dict=True)
-
-        # recall@1 -> head_recall@1
-        recall_head = {f"head_{k}": v for k, v in res_head.items()}
-        recall_body = {f"body_{k}": v for k, v in res_body.items()}
-
-        # Generate probabilities via knn_predict
-        embs_norm = nn.functional.normalize(embs, dim=1).to(self.device)
-        
-        # [N, NumClasses] tensor of probabilities
-        # Using knn_k=20 and knn_t=0.1 (standard temperature)
         num_classes = len(torch.unique(labels))
-        _, knn_preds = self.knn_predict(
-            feature=embs_norm,
-            feature_bank=embs_norm.t(),
-            feature_labels=labels.to(self.device),
+        
+        # Prepare for kNN (Move to device)
+        embs_dev = embs.to(self.device)
+        labels_dev = labels.to(self.device)
+
+        # Generate predictions via SpacekNN
+        pred_indices, knn_scores = self.knn_predict(
+            queries=embs_dev,
+            bank=embs_dev,
+            bank_labels=labels_dev,
             classes=num_classes,
             knn_k=20,
-            knn_t=0.1
+            knn_t=0.1,
+            space=self.space,
+            hyp_c=self.hyp_c,
+            is_self_comparison=True # is_self_comparison=True vital because we are using the same set for bank/query
         )
-        # Get probabilities
-        knn_probs = knn_preds / (knn_preds.sum(dim=-1, keepdim=True) + 1e-8)
+
+        # Normalize scores to get valid probabilities for ROC AUC
+        knn_probs = knn_scores / (knn_scores.sum(dim=-1, keepdim=True) + 1e-8)
+        
+        # Prepare numpy arrays for sklearn metrics
         probs_np = knn_probs.cpu().numpy()
-
-        # Predictions for Confusion Matrix
-        preds_np = torch.argmax(knn_probs, dim=-1).cpu().numpy()
-
+        preds_np = pred_indices[:, 0].cpu().numpy()
         labels_np = labels.numpy()
 
-        # Metrics using kNN results
+        # Compute Metrics
         class_stats = self._compute_per_class_metrics(labels_np, preds_np)
         global_stats = self._compute_global_metrics(labels_np, probs_np)
-
-        stat_tests = self._perform_mann_whitney_tests(embs.numpy(), labels_np)
+        
+        # Compute Recall (Metric Learning standard)
+        res_head = self._recall_dict(embs, labels, return_dict=True)
+        recall_head = {f"head_{k}": v for k, v in res_head.items()}
 
         return {
             **recall_head, 
-            **recall_body,
             **class_stats,
             **global_stats,
-            "statistical_tests": stat_tests,
             "raw": {"embs": embs, "labels": labels, "logits": logits}
         }
-
 
     def _collect_results(self, model: nn.Module, dataloader: DataLoader) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """Collect logits, embeddings, and labels."""
@@ -330,7 +352,7 @@ class Evaluator:
     @staticmethod
     def _compute_per_class_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, np.ndarray]:
         """Calculates granular metrics for each class."""
-        cm = confusion_matrix(y_true, y_pred)
+        cm = confusion_matrix(y_true, y_pred, normalize="true")
         
         # Avoid division by zero for empty classes
         per_class_acc = np.divide(cm.diagonal(), cm.sum(axis=1), 
@@ -393,3 +415,25 @@ class Evaluator:
                 }
             
         return results
+
+    
+    def save_baseline_metrics(self, results: Dict[str, Any], path: str | Path):
+        """
+        Extracts the confusion matrix from results, normalizes it, and saves it.
+        Only performs the save if the current space is EUCLIDEAN.
+        """
+        if self.space != Space.EUCLIDEAN:
+            logger.info(f"Skipping baseline save: Current space is {self.space.name}, not EUCLIDEAN.")
+            return
+
+        if "confusion_matrix" not in results:
+            logger.error("Confusion matrix not found in results dictionary.")
+            return
+
+        cm = results["confusion_matrix"]
+
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        
+        np.save(path, cm)
+        logger.success(f"Successfully saved normalized Euclidean baseline to {path}")
