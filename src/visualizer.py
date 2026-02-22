@@ -52,8 +52,10 @@ class Visualizer:
             if self.space == Space.HYPERBOLIC:
                 # Use the specialized hyperboloid metric from old code
                 reducer = umap.UMAP(n_components=2, output_metric='hyperboloid', random_state=1337)
+            if self.space == Space.SPHERICAL:
+                reducer = umap.UMAP(n_components=2, output_metric='cosine', random_state=1337)
             else:
-                reducer = umap.UMAP(n_components=2, random_state=1337)
+                reducer = umap.UMAP(n_components=2, output_metric='euclidean', random_state=1337)
             
             embs_2d = reducer.fit_transform(embs)
         else:
@@ -73,21 +75,21 @@ class Visualizer:
             # Visualize on normalized unit circle for spherical
             norms = np.linalg.norm(embs_2d, axis=1, keepdims=True)
             embs_2d = embs_2d / (norms + 1e-7)
+            self._setup_circular_boundary(ax, title="Spherical Surface (2D Projection)")
 
         # Render plot
         scatter = ax.scatter(embs_2d[:, 0], embs_2d[:, 1], c=labels, 
                             cmap='tab10', s=15, alpha=0.7, edgecolors='none')
         
-        if self.space == Space.HYPERBOLIC:
-            subtitle = "Poincare Disk"
-        elif self.space == Space.SPHERICAL:
-            subtitle = "Spherical Plane"
-        else:
-            subtitle = "Euclidean plane"
+        subtitle = {
+            Space.HYPERBOLIC: "Poincare Disk",
+            Space.SPHERICAL: "Spherical Surface",
+            Space.EUCLIDEAN: "Euclidean Plane"
+        }.get(self.space, "Projection")
 
         ax.set_title(f"{title}\n for {self.modelspace} onto {subtitle}", fontsize=14, fontweight='bold')
         
-        if self.space != Space.HYPERBOLIC:
+        if self.space == Space.EUCLIDEAN:
             ax.grid(True, linestyle='--', alpha=0.6)
         else:
             ax.axis("off") 
@@ -100,6 +102,17 @@ class Visualizer:
         plt.savefig(path, bbox_inches='tight', dpi=300)
         plt.close()
 
+    def _setup_circular_boundary(self, ax, title: str):
+        """Draws a unit circle boundary and fixes aspect ratio."""
+        boundary = plt.Circle((0, 0), 1.0, color='gray', fill=False, 
+                               linewidth=1, linestyle='--', alpha=0.5, zorder=1)
+        ax.add_patch(boundary)
+        
+        limit = 1.1
+        ax.set_xlim(-limit, limit)
+        ax.set_ylim(-limit, limit)
+        ax.set_aspect('equal')
+        
     def _project_hyperboloid_to_poincare(self, embs_2d: np.ndarray) -> np.ndarray:
         """
         Implements the math from the old code:
