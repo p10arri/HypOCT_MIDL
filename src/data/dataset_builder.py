@@ -182,6 +182,7 @@ class NineClassesDatasetLoader:
                  base_dir: str | Path = PROCESSED_DATA_DIR / "nineclasses",
                  train_transform: Optional[Union[Callable, transforms.Compose]] = None,
                  test_transform: Optional[Union[Callable, transforms.Compose]] = None,
+                 drop_last: bool = True,
                 ):
 
         self.base_dir = Path(base_dir)
@@ -189,10 +190,11 @@ class NineClassesDatasetLoader:
         self.num_workers = num_workers
         self.pin_memory = pin_memory
         self.image_size = image_size
-
+    
         self.train_transform = train_transform
         self.test_transform = test_transform
-
+        self.drop_last = drop_last
+        
         self.train_dataset = None
         self.val_dataset = None
         self.test_dataset = None

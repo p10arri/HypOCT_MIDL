@@ -77,7 +77,7 @@ class Trainer:
         self.model_save_path.mkdir(parents=True, exist_ok=True)
 
         self._setup_wandb()
-        logger.info(f"Trainer initialized for {self.training_mode.name} in {self.space.value} space")
+        logger.info(f"Trainer initialized for {self.training_mode.name}-{self.space.name}-{self.model.encoder_variant}")
 
     def _setup_device(self):
         return torch.device(self.cfg.device)

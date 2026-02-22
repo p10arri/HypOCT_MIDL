@@ -2,10 +2,7 @@ import torch.nn as nn
 from omegaconf import OmegaConf
 
 from src.utils.enums import EncoderVariant, TrainingMode, Space
-from src.model.mlp import MLPClassifier
-from src.model.resnet import Resnet50Classifier
-from src.model.vit import ViT
-from src.model.dino import DINO
+from src.model.transformer import Transformer
 # from .wrappers import SiameseWrapper
 
 def get_model(cfg) -> nn.Module:
@@ -23,16 +20,13 @@ def get_model(cfg) -> nn.Module:
             params['space'] = Space[space_key]
         except KeyError:
             raise ValueError(f"Space '{params['space']}' not found in Space Enum")
-    print(f"Model parameters: {params}")
 
     if model_variant == EncoderVariant.MLP:
         backbone = MLPClassifier(**params)
     elif model_variant == EncoderVariant.RESNET:
         backbone = Resnet50Classifier(**params)
-    elif model_variant == EncoderVariant.DINO:
-        backbone = DINO(**params)
-    elif model_variant == EncoderVariant.VIT:
-        backbone = ViT(**params)
+    elif model_variant == EncoderVariant.DINO or model_variant == EncoderVariant.VIT:
+        backbone = Transformer(**params)
     else:
         raise ValueError(f"Unsupported model variant: {model_variant}")
 

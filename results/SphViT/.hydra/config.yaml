@@ -12,6 +12,7 @@ model:
       clip_radius: 2.3
       pretrained: true
       space: ${space.name}
+      encoder_variant: ViT
   optimizer_params:
     supervised:
       euclidean: 3.0e-05

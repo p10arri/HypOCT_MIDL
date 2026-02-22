@@ -1,6 +1,6 @@
 defaults:
   - space: euclidean            # options: euclidean, spherical, hyperbolic
-  - model: resnet                  # options: mlp, resnet, vit, dino
+  - model: vit                  # options: vit, dino
   - augmentations: normal       # options: normal, heavy
   - optimizer: adam
   - _self_

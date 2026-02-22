@@ -6,7 +6,7 @@ import math
 from typing import List, Dict, Optional, Sequence, Iterator, Any, Tuple
 from loguru import logger
 
-from src.utils.enums import EncoderVariant, NineClassesLabel
+from src.utils.enums import EncoderVariant, NineClassesLabel, Space
 
 def get_labels_to_indices(labels: Sequence) -> Dict[Any, np.ndarray]:
     """Maps each unique label to an array of indices for that label."""
@@ -97,9 +97,10 @@ class SamplerFactory:
         """
         sampler = None
         batch_sampler = None
+        space = Space(cfg.space.name)
 
-        if cfg.simsiam:
-            logger.info("SimSiam mode enabled: No custom sampler used.")
+        if cfg.simsiam or space == Space.EUCLIDEAN:
+            logger.info("Using standard PyTorch random sampling.")
             return None, None
 
         try:

@@ -8,6 +8,7 @@ encoder:
     clip_radius: 2.3
     pretrained: True
     space: ${space.name}
+    encoder_variant: ViT
 
 optimizer_params:
     supervised:

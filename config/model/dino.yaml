@@ -7,6 +7,8 @@ encoder:
     freeze: False
     clip_radius: 2.3
     pretrained: True
+    space: ${space.name}
+    encoder_variant: DINO
 
 optimizer_params:
     supervised:

@@ -3,6 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from src.utils.enums import Space
+from src.model.hyperbolic import ToPoincare
 
 def freeze_patch_embed(model: nn.Module):
     
@@ -22,6 +23,33 @@ def freeze_patch_embed(model: nn.Module):
         # Freeze patch embedding and positional dropout if they exist
         _freeze_module(model.patch_embed)
         _freeze_module(model.pos_drop)
+
+def get_projection_layer(space, hyp_c=0, clip_r=0) -> nn.Module:
+        """Determines the projection layer based on the geometric space."""
+        if space == Space.HYPERBOLIC:
+            return ToPoincare(c=hyp_c, clip_r=clip_r)
+        
+        elif space == Space.SPHERICAL:
+            return NormLayer()
+        elif space == Space.EUCLIDEAN:
+            return nn.Identity()
+        else: 
+            raise ValueError(
+                f"Invalid space type: {space} (Type: {type(space)}). "
+                f"Expected a member of src.utils.enums.Space."
+                )
+
+def remove_original_heads(backbone: nn.Module):
+    """Replaces classifier heads with Identity for feature extraction."""
+    for attr in ["head", "head_dist", "fc"]:
+        if hasattr(backbone, attr):
+            setattr(backbone, attr, nn.Identity())
+
+def init_weights(layer: nn.Linear):
+    """No bias and orthogonal weight initialization."""
+    nn.init.constant_(layer.bias.data, 0)
+    nn.init.orthogonal_(layer.weight.data)
+
 
 class NormLayer(nn.Module):
     def forward(self, x):

@@ -3,23 +3,27 @@ space:
   curvature: 0.0
   thau: 0.1
 model:
-  name: resnet
+  name: vit
   encoder:
     params:
-      model_name: resnet50
-      embedding_dim: 512
+      encoder_version: vit_small_patch16_224.augreg_in21k
+      emb_dim: 512
+      freeze: false
+      clip_radius: 2.3
       pretrained: true
-      drop_rate: 0.1
+      space: ${space.name}
+      encoder_variant: ViT
   optimizer_params:
     supervised:
       euclidean: 3.0e-05
-      spherical: 0.008
-      hyperbolic: 0.005
+      spherical: 3.0e-05
+      hyperbolic: 3.0e-05
     simsiam:
       euclidean:
         encoder: 2.0e-06
         projector: 1.0e-05
         predictor: 0.0001
+        riemann_head: 1.0e-05
       spherical:
         encoder: 2.0e-06
         projector: 1.0e-05
@@ -36,10 +40,11 @@ augmentations:
   two_views: ${hydra:overrides.simsiam}
   transform_size: ${hydra:data.image_size}
 optimizer:
+  name: adam
   weight_decay: 0.01
   simsiam:
     warmup_lr: 10
-experiment: resnet
+experiment: EuclideanViT
 simsiam: false
 seed: 42
 image_size:
@@ -53,7 +58,7 @@ resume_from: null
 data:
   dataset: nineclasses
   image_size: 224
-  batch_size: 256
+  batch_size: 128
   num_workers: 4
   pin_memory: true
   num_classes: 9
@@ -72,4 +77,4 @@ wandb:
   run_name: ${experiment}
   mode: online
   notes: ${hydra:job.override_dirname}
-  resume: never
+  resume: allow
