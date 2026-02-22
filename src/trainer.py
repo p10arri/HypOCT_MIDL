@@ -196,7 +196,7 @@ class Trainer:
         # gradient norm
         grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), float('inf'))
         stats.update({"embedding_norm": norm, "grad_norm": grad_norm})
-
+        # logger.debug(f"Stats: {stats}")
         return loss.item(), stats
     
     @torch.no_grad()
@@ -234,15 +234,14 @@ class Trainer:
 
         if resume_from:
             checkpoint_path = self.model_save_path / "latest_model.pt"
-            logger.info(f"Resuming training from latest model of run: {cfg.wandb.run_name}")
+            logger.info(f"Resuming training from latest model of run: {self.cfg.experiment}")
+
+            if checkpoint_path.exists():
+                self.load_checkpoint(checkpoint_path)
+            else:
+                logger.warning("Checkpoint not found, starting fresh")
         else:
-            checkpoint_path = self.model_save_path/ 'best_model.pt'
-            logger.info("Resuming training from best model of run: {cfg.wandb.run_name}")
-        
-        if checkpoint_path.exists():
-            self.load_checkpoint(checkpoint_path)
-        else:
-            logger.warning("Checkpoint not found, starting fresh")
+            logger.info("Starting fresh training (ignoring previous checkpoints)")
 
         for epoch in range(self.current_epoch, num_epochs):
             self.current_epoch = epoch

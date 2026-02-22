@@ -6,11 +6,12 @@ model:
   name: vit
   encoder:
     params:
-      encoder_version: vit_small_patch16_224_in21k
+      encoder_version: vit_small_patch16_224.augreg_in21k
       emb_dim: 512
       freeze: false
       clip_radius: 2.3
       pretrained: true
+      space: ${space.name}
   optimizer_params:
     supervised:
       euclidean: 3.0e-05

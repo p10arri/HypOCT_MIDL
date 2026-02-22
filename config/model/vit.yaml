@@ -2,12 +2,12 @@ name: vit
 
 encoder:
   params:
-    encoder_version: "vit_small_patch16_224_in21k"
+    encoder_version:  "vit_small_patch16_224.augreg_in21k"
     emb_dim: 512
     freeze: False
     clip_radius: 2.3
     pretrained: True
-
+    space: ${space.name}
 
 optimizer_params:
     supervised:

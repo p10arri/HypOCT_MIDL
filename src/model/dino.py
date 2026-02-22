@@ -18,6 +18,7 @@ class DINO(nn.Module):
         hyp_c: float = 1.0, 
         clip_radius: float = 2.3, 
         freeze: bool = True,
+        pretrained: bool = True, 
         device: torch.device | str = 'cuda'
     ):
         super(DINO, self).__init__()

@@ -22,7 +22,7 @@ def freeze_patch_embed(model: nn.Module):
         # Freeze patch embedding and positional dropout if they exist
         _freeze_module(model.patch_embed)
         _freeze_module(model.pos_drop)
-        
+
 class NormLayer(nn.Module):
     def forward(self, x):
         return F.normalize(x, p=2, dim=1)
@@ -68,3 +68,21 @@ class ModelConstructor(nn.Module):
             # Only normalize if we are in Spherical/Hyperbolic
             return self.norm(x)         
         return self.head(x)
+
+    # def forward(self, x, skip_head=False):
+    #     x = self.backbone(x)
+    #     if isinstance(x, (tuple, list)): x = x[0]
+        
+    #     # If not skipping head, get the linear output
+    #     if not skip_head:
+    #         x = self.head(x) 
+            
+    #     # FORCE PROJECTION HERE based on space
+    #     if self.space == Space.SPHERICAL:
+    #         return torch.nn.functional.normalize(x, p=2, dim=-1)
+    #     elif self.space == Space.HYPERBOLIC:
+    #         # Assuming ToPoincare is accessible or use a hard clip
+    #         norm = x.norm(dim=-1, keepdim=True)
+    #         return x * (0.99 / torch.clamp(norm, min=0.99))
+            
+    #     return x

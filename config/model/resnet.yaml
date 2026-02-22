@@ -6,6 +6,8 @@ encoder:
     embedding_dim: 512 
     pretrained: True
     drop_rate: 0.1
+    space: ${space.name}
+
   
 optimizer_params:
     supervised:

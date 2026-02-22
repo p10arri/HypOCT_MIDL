@@ -55,6 +55,7 @@ def main(cfg: DictConfig):
     )
 
     model = get_model(cfg)
+
     loss_fn = get_loss(cfg)
 
     mode_key = training_mode.name.lower()

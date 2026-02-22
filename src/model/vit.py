@@ -13,7 +13,7 @@ class ViT(nn.Module):
     def __init__(
         self, 
         encoder_version: str = 'vit_small_patch16_224_in21k', 
-        space: Space = Space.EUCLIDEAN,
+        space: Space = None,
         emb_dim: int = 128, 
         hyp_c: float = 1.0, 
         clip_radius: float = 2.3, 
@@ -64,9 +64,13 @@ class ViT(nn.Module):
         
         elif self.space == Space.SPHERICAL:
             return NormLayer()
-        
-        else: # euclidean
+        elif self.space == Space.EUCLIDEAN:
             return nn.Identity()
+        else: 
+            raise ValueError(
+                f"Invalid space type: {self.space} (Type: {type(self.space)}). "
+                f"Expected a member of src.utils.enums.Space."
+                )
 
     def _init_weights(self, layer: nn.Linear):
         nn.init.constant_(layer.bias.data, 0)
