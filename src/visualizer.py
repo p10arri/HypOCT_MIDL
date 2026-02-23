@@ -15,7 +15,7 @@ from sklearn.metrics import confusion_matrix
 
 import umap
 
-from src.utils.enums import Space
+from src.utils.enums import Space, NineClassesLabel
 
 class Visualizer:
     def __init__(self, space: Space, encoder_version:Optional[str] = None, hyp_c: float = 1.0, simsiam=False):
@@ -290,3 +290,67 @@ class Visualizer:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         plt.savefig(path, bbox_inches='tight', dpi=300)
         plt.close()
+
+    
+    def plot_class_accuracies(self, csv_path: str, output_path: str, title: str = "Class Accuracy Comparison"):
+        """
+        Parses the evaluation_summary.csv and plots a grouped bar chart 
+        using NineClassesLabel enum for professional naming.
+        """
+        # Load the data
+        df = pd.read_csv(csv_path)
+        
+        # Identify columns that contain class accuracies
+        class_acc_cols = [c for c in df.columns if "accuracy" in c and "class_" in c]
+        
+        plot_df = df.melt(
+            id_vars=['experiment_name'], 
+            value_vars=class_acc_cols,
+            var_name='ClassID', 
+            value_name='Accuracy'
+        )
+        
+        # Extract the integer ID from "class_0_accuracy" -> 0
+        plot_df['id'] = plot_df['ClassID'].str.extract('(\d+)').astype(int)
+        
+        # Map IDs to Names
+        plot_df['Class Name'] = plot_df['id'].apply(lambda x: NineClassesLabel.to_name(x)[0])
+
+        # Initialize the plot
+        plt.figure(figsize=(15, 7))
+        sns.set_style("whitegrid")
+        
+        # Create grouped bar chart
+        ax = sns.barplot(
+            data=plot_df, 
+            x='Class Name', 
+            y='Accuracy', 
+            hue='experiment_name',
+            palette='viridis'
+        )
+
+        # Formatting
+        plt.title(title, fontsize=16, fontweight='bold', pad=20)
+        plt.ylabel("Accuracy Score", fontsize=12)
+        plt.xlabel("Class", fontsize=12)
+        plt.ylim(0, 1.1) 
+        plt.xticks(rotation=15) # Slight rotation for better readability of labels
+        
+        # Legend outside the plot
+        plt.legend(title='Experiment', bbox_to_anchor=(1.01, 1), loc='upper left', borderaxespad=0.)
+        
+        # Add value annotations on top of bars
+        for p in ax.patches:
+            height = p.get_height()
+            if height > 0:
+                ax.annotate(f'{height:.2f}', 
+                            (p.get_x() + p.get_width() / 2., height), 
+                            ha='center', va='center', 
+                            xytext=(0, 7), 
+                            textcoords='offset points',
+                            fontsize=8, fontweight='bold')
+
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        plt.savefig(output_path, bbox_inches='tight', dpi=300)
+        plt.close()
+        logger.info(f"Class accuracy comparison saved with Enum labels to {output_path}")

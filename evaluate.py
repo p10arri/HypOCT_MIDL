@@ -24,7 +24,7 @@ def register_custom_resolvers():
         OmegaConf.register_new_resolver("hydra", lambda x: f"hydra_placeholder_{x}")
 
 
-def run_evaluation(experiment_name: str):
+def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_summary.csv"):
     register_custom_resolvers()
 
     # Force disable deterministic algorithms to avoid the CuBLAS crash
@@ -221,6 +221,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     results_path = Path("results")
+    csv_summary_path = "results/evaluation_summary.csv"
 
     if args.experiment != "all":
         # Run a single specified experiment
@@ -246,9 +247,22 @@ if __name__ == "__main__":
         for folder_name in exp_folders:
             logger.info(f"{'='*20} Evaluating: {folder_name} {'='*20}")
             try:
-                run_evaluation(folder_name)
+                run_evaluation(folder_name, csv_summary_path)
             except Exception as e:
                 logger.error(f"Failed to evaluate {folder_name}: {e}")
                 continue
+
+        logger.info("Generating Global Class-wise Accuracy Comparison...")
+        try:
+            # Use a default visualizer instance to access the plotting utility
+            comparison_viz = Visualizer(space=Space.EUCLIDEAN) 
+            comparison_viz.plot_class_accuracies(
+                csv_path=csv_summary_path,
+                output_path="results/global_class_accuracy_comparison.png",
+                title="Pathology Accuracy Comparison"
+            )
+            logger.success("Global comparison plot saved to results/global_class_accuracy_comparison.png")
+        except Exception as e:
+            logger.error(f"Failed to generate global comparison plot: {e}")
 
         logger.success("Bulk evaluation complete!")
