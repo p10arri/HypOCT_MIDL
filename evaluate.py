@@ -259,7 +259,7 @@ if __name__ == "__main__":
             comparison_viz.plot_class_accuracies(
                 csv_path=csv_summary_path,
                 output_path="results/global_class_accuracy_comparison.png",
-                title="Pathology Accuracy Comparison"
+                title="Class Accuracy Comparison"
             )
             logger.success("Global comparison plot saved to results/global_class_accuracy_comparison.png")
         except Exception as e:

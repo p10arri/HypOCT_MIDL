@@ -340,17 +340,24 @@ class Visualizer:
         plt.legend(title='Experiment', bbox_to_anchor=(1.01, 1), loc='upper left', borderaxespad=0.)
         
         # Add value annotations on top of bars
-        for p in ax.patches:
+        for i,p in enumerate(ax.patches):
             height = p.get_height()
+            stagger = 15 if i % 2 == 0 else 5
+            
             if height > 0:
                 ax.annotate(f'{height:.2f}', 
                             (p.get_x() + p.get_width() / 2., height), 
-                            ha='center', va='center', 
-                            xytext=(0, 7), 
+                            ha='center', 
+                            va='center', 
+                            xytext=(0, stagger), # dynamic offset
                             textcoords='offset points',
-                            fontsize=8, fontweight='bold')
+                            fontsize=8, 
+                            fontweight='bold',
+                            rotation=60,
+                            bbox=dict(facecolor='white', alpha=0.4, edgecolor='none', pad=1) # semi-transparent box to improve legibility if crowded
+                            )
 
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         plt.savefig(output_path, bbox_inches='tight', dpi=300)
         plt.close()
-        logger.info(f"Class accuracy comparison saved with Enum labels to {output_path}")
+        logger.info(f"Class accuracy comparison saved to {output_path}")
