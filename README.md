@@ -68,6 +68,7 @@ Results are automatically aggregated into `results/evaluation_summary.csv.`
 
 
 ## 📂 Project Structure
+```
 HypOPTIMA/
 ├── evaluate.py                 # Main entry point for model evaluation and bulk analysis
 ├── evaluation_summary.csv      # Generated summary of metrics across all experiments
@@ -100,3 +101,4 @@ HypOPTIMA/
 │   └── visualizer.py                   # Plotting engine 
 ├── requirements.txt                    # Project dependencies
 └── README.md                           # Project documentation
+```
