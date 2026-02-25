@@ -1,4 +1,3 @@
-cat << 'EOF' > README.md
 # HypOPTIMA: Geometric Manifold Learning for Medical Imaging
 
 **HypOPTIMA** is a research framework designed to evaluate the impact of different mathematical manifolds, **Euclidean**, **Spherical**, and **Hyperbolic**, on the representation learning of OCT (Optical Coherence Tomography) images.
