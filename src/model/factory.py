@@ -3,6 +3,7 @@ from omegaconf import OmegaConf
 
 from src.utils.enums import EncoderVariant, TrainingMode, Space
 from src.model.transformer import Transformer
+from src.model.baseline import BaselineTransformer
 # from .wrappers import SiameseWrapper
 
 def get_model(cfg) -> nn.Module:
@@ -23,6 +24,8 @@ def get_model(cfg) -> nn.Module:
 
     if model_variant == EncoderVariant.DINO or model_variant == EncoderVariant.VIT:
         backbone = Transformer(**params)
+    elif model_variant == EncoderVariant.BASELINE:
+        backbone = BaselineTransformer(**params)
     else:
         raise ValueError(f"Unsupported model variant: {model_variant}")
 

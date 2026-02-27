@@ -11,6 +11,7 @@ class Space(Enum):
 class EncoderVariant(Enum):
     DINO = 'dino'
     VIT = 'vit'
+    BASELINE = 'baseline'
 
 class TrainingMode(Enum):
     SUPERVISED = False

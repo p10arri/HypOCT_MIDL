@@ -82,10 +82,16 @@ class Visualizer:
             self._setup_circular_boundary(ax, is_poincare=True)
         
         if self.space == Space.SPHERICAL:
-            #TODO: All embeddings in the border. Improve it!!
+            # Get directions by unit-normalizing
             norms = np.linalg.norm(embs_2d, axis=1, keepdims=True)
-            embs_2d = embs_2d / (norms + 1e-8)
-            
+            directions = embs_2d / (norms + 1e-8)
+            # Scale radius by Min-Max normalization
+            min_n, max_n = norms.min(), norms.max()
+
+            scaled_radius = (norms - min_n) / (max_n - min_n + 1e-8)
+            # reconstruct 2D coordinates
+            embs_2d = directions * scaled_radius
+
             self._setup_circular_boundary(ax, is_poincare=False)
 
         # Render plot

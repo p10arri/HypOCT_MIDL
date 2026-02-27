@@ -14,13 +14,13 @@ def get_loss(cfg) -> nn.Module:
     training_mode = TrainingMode(cfg.simsiam)
 
     if training_mode == TrainingMode.SIMSIAM:
-        loss_fn =  HyperbolicSimSiamLoss(space=space, curvature=cfg.space.curvature,tau=cfg.loss.tau)
+        loss_fn =  HyperbolicSimSiamLoss(space=space, curvature=cfg.space.curvature,tau=cfg.space.tau)
 
     else:
-        if model_variant == EncoderVariant.MLP or EncoderVariant.RESNET:
-            loss_fn =   CrossEntropyLoss()
+        if model_variant == EncoderVariant.BASELINE:
+            loss_fn = CrossEntropyLoss()
         else:
-            loss_fn =  PairwiseCELoss(space=space, curvature=cfg.space.curvature, tau=cfg.loss.tau)
+            loss_fn = PairwiseCELoss(space=space, curvature=cfg.space.curvature, tau=cfg.space.tau)
     return loss_fn 
 
 

@@ -4,7 +4,7 @@ encoder:
   params:
     encoder_version:  "vit_small_patch16_224.augreg_in21k"
     emb_dim: 512
-    freeze: False
+    freeze: True
     clip_radius: 2.3
     pretrained: True
     space: ${space.name}

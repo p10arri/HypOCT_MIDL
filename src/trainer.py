@@ -11,6 +11,7 @@ from tqdm import tqdm
 from omegaconf import DictConfig, OmegaConf
 import monai
 import numpy as np
+import math
 from loguru import logger
 from pathlib import Path
 import wandb
@@ -189,12 +190,14 @@ class Trainer:
             loss, stats = self.loss_fn(outputs, targets)
         
         loss.backward()
+        # Gradient norm
+        grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), float('inf'))
+        
         self.optimizer.step()
 
         # Embeddings norm
         norm = torch.norm(outputs, dim=-1).mean().item()
-        # gradient norm
-        grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), float('inf'))
+        
         stats.update({"embedding_norm": norm, "grad_norm": grad_norm})
         # logger.debug(f"Stats: {stats}")
         return loss.item(), stats
@@ -298,12 +301,12 @@ class Trainer:
                     logger.debug(f"eval_loss: {eval_loss}")
 
                 else:
-                    encoder = model.encoder
+                    backbone = model.backbone
                     
                     # kNN monitoring
                     num_classes = len(self.train_loader.dataset.classes)
                     knn_predictions =self.evaluator.evaluate_knn(
-                        model=encoder,
+                        model=backbone,
                         memory_loader=self.train_loader,
                         test_loader=self.val_loader,
                         classes=num_classes,
@@ -312,7 +315,7 @@ class Trainer:
                     
                     # topk
                     topk_metrics = self.evaluator.evaluate_topk(
-                        model=encoder,
+                        model=backbone,
                         dataloader= self.eval_loader,
                         )
                     eval_metrics.update({"eval/topk": topk_metrics})

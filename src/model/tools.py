@@ -24,6 +24,11 @@ def freeze_patch_embed(model: nn.Module):
         _freeze_module(model.patch_embed)
         _freeze_module(model.pos_drop)
 
+        # Authors dont freeze the whole network. They freeze only the patch_embeddings or nothing
+        # num_block = None or 0
+        # for i in range(num_block):
+        #     _freeze_module(model.blocks[i])
+
 def get_projection_layer(space, hyp_c=0, clip_r=0) -> nn.Module:
         """Determines the projection layer based on the geometric space."""
         if space == Space.HYPERBOLIC:
@@ -86,13 +91,12 @@ class ModelConstructor(nn.Module):
 
     def forward(self, x, skip_head=False):
         x = self.backbone(x)
-        
         # ViT/DINO/timm outputs can be tuples
         if isinstance(x, (tuple, list)):
             x = x[0]
         if skip_head:
             if self.space == Space.EUCLIDEAN:
-                return x #  raw features
+                return x #  raw featuresv 
             # Only normalize if we are in Spherical/Hyperbolic
             return self.norm(x)         
         return self.head(x)

@@ -18,13 +18,11 @@ class Transformer(nn.Module):
         clip_radius: float = 2.3, 
         freeze: bool = True,
         pretrained: bool = True, 
-        device: torch.device | str = 'cuda',
         encoder_variant: str = None,
     ):
         super(Transformer, self).__init__()
 
         self.encoder_variant = encoder_variant
-        self.device = device
         self.space = space
         self.emb_dim = emb_dim
         self.encoder_version = encoder_version
@@ -43,13 +41,12 @@ class Transformer(nn.Module):
         
         backbone_dim = backbone.num_features
         head = nn.Sequential(
-            nn.Linear(backbone_dim, emb_dim), 
+            nn.Linear(backbone_dim, emb_dim), # TODO: random linear layer (not trained) follow HypViT paper
             projection
         )
 
         init_weights(head[0])
         self.model = ModelConstructor(backbone, head)
-        self.to(device)
 
     def forward(self, x: torch.Tensor, skip_head: bool = False) -> torch.Tensor:
         return self.model(x, skip_head=skip_head)
