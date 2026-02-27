@@ -331,7 +331,7 @@ class Trainer:
                             wandb_logs[f"{k}/{i}"] = val
                     else:
                          wandb_logs[k] = v
-                wandb.log(wandb_logs, step=self.global_step)
+                wandb.log(wandb_logs)
 
                 is_best = self.save_checkpoint(eval_loss)
 

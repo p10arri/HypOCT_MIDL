@@ -101,13 +101,14 @@ class Evaluator:
             # dist_m = torch.stack([-hyp_space.distance(x_emb[i : i + 1], x_emb) for i in range(len(x_emb))])
             dist_m = -hyp_space.distance(x_emb, x_emb)
         
-        elif self.space == Space.SPHERICAL:
+        else:
+        # elif self.space == Space.SPHERICAL or self.space == Space.EUCLIDEAN:
             # cosine similarity (dot product of normalized embs)
             x_norm = nn.functional.normalize(x_emb, p=2, dim=1)
             dist_m = x_norm @ x_norm.t()
             
-        else: # Euclidean
-            dist_m = x_emb @ x_emb.t()
+        # else: # Euclidean
+        #     dist_m = x_emb @ x_emb.t()
         
         dist_m = dist_m.cpu()
         y_emb = y_emb.cpu() 
