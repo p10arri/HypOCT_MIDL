@@ -6,12 +6,11 @@ from src.model.transformer import Transformer
 from src.model.baseline import BaselineTransformer
 # from .wrappers import SiameseWrapper
 
-def get_model(cfg) -> nn.Module:
+def get_model(cfg, training_mode: TrainingMode) -> nn.Module:
     
 
     cfg_dict = OmegaConf.to_container(cfg, resolve=True)
     model_variant = EncoderVariant(cfg_dict['model']['name'])
-    training_mode = TrainingMode(cfg_dict['simsiam'])
 
     params = cfg_dict['model']['encoder']['params']
     
@@ -22,21 +21,16 @@ def get_model(cfg) -> nn.Module:
         except KeyError:
             raise ValueError(f"Space '{params['space']}' not found in Space Enum")
 
-    if model_variant == EncoderVariant.DINO or model_variant == EncoderVariant.VIT:
-        backbone = Transformer(**params)
-    elif model_variant == EncoderVariant.BASELINE:
+    if training_mode == TrainingMode.CLASSIFICATION:
         backbone = BaselineTransformer(**params)
+    elif training_mode == TrainingMode.CONTRASTIVE:
+        backbone = Transformer(**params)
     else:
         raise ValueError(f"Unsupported model variant: {model_variant}")
 
     # TODO
     # # Wrap the model if using SimSiam (Self-Supervised)
     # if training_mode == TrainingMode.SIMSIAM:
-    #     # SiameseWrapper adds the Projector and Predictor heads
-    #     return SiameseWrapper(
-    #         backbone, 
-    #         proj_dim=cfg.model.proj_dim, 
-    #         pred_dim=cfg.model.pred_dim
-    #     )
+    #     return SiameseWrapper(**params)
 
     return backbone

@@ -1,19 +1,22 @@
 defaults:
   - space: euclidean            # options: euclidean, spherical, hyperbolic
-  - model: vit                  # options: vit, dino
+  - model: baseline             # options: vit, dino, baseline
   - augmentations: normal       # options: normal, heavy
   - optimizer: adam
   - _self_
 
 # ------------------ Experiment Settings ----------------
 experiment: ???           # name of the experiment
-simsiam: False              # True for SimSiam, False for supervised/contrastive
 
+simsiam: false
+training_mode: ${oc.select:simsiam_mode, ${space.training_mode}} # use space.training_mode UNLESS simsiam is true
 
 
 seed: 42
 image_size: [224, 224]
-epochs: 500
+epochs: 
+  linear_probing: 300
+  finetuning: 300
 eval_frequency: 5
 early_stopping_patience: 10        # options: null or integer. Stop if no improvement in 'patience' evaluation epochs
 save_checkpoint_enabled: true

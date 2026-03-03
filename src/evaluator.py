@@ -53,7 +53,7 @@ class Evaluator:
             labels = batch["label"]
 
             if isinstance(images, list):
-                images = torch.stack(images)
+                images = images[0] # only use the first view
 
             images = images.to(self.device)
             emb = model(images, skip_head=skip_head)
@@ -63,6 +63,9 @@ class Evaluator:
 
         embeddings = torch.cat(all_embs, dim=0)
         labels = torch.cat(all_labels, dim=0)
+
+        # DEBUG: Ensure we got the whole dataset
+        logger.debug(f"Collected {embeddings.shape[0]} embeddings for evaluation")
 
         return embeddings, labels
 

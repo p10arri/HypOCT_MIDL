@@ -9,7 +9,6 @@ from src.data.sampler import SamplerFactory
 
 from src.trainer import Trainer, seed_all
 from src.model.factory import get_model
-
 from src.losses import get_loss
 from src.utils.enums import (
     Space,
@@ -21,20 +20,30 @@ from src.utils.enums import (
 @hydra.main(config_path="config", config_name="config.yaml", version_base="1.3")
 def main(cfg: DictConfig):
     seed_all(cfg.seed)
-    logger.info(f"Starting Training of Experiment: {cfg.experiment}")
+    logger.info(f"Starting LinearProbing-FineTuning Experiment: {cfg.experiment}")
 
     space = Space(cfg.space.name)
     model_variant = EncoderVariant(cfg.model.name)
     aug_mode = Augmentation(cfg.augmentations.name)
-    training_mode = TrainingMode(cfg.simsiam)
 
+    # Get training mode
+    if cfg.get("simsiam", False):
+        mode_str = "simsiam"
+    elif space in [Space.SPHERICAL, Space.HYPERBOLIC]:
+        mode_str = "contrastive"
+    else:
+        mode_str = "classification"
+
+    training_mode = TrainingMode(mode_str)
+    
     logger.info(f"Config: {training_mode.name} | Space: {space.value} | Model: {model_variant.value}")
 
-
+    # use two augmentations for PairwiseCELoss
+    two_views = True if training_mode in [TrainingMode.SIMSIAM, TrainingMode.CONTRASTIVE] else False
     train_aug, test_aug = get_augmentations(
         aug_mode=aug_mode.value, 
         transform_size=cfg.data.image_size,
-        two_views=training_mode.value
+        two_views=two_views
     )
 
     loader = NineClassesDatasetLoader(
@@ -45,7 +54,6 @@ def main(cfg: DictConfig):
         test_transform=test_aug
     )
     
-    # Build datasets first to get labels for the sampler
     train_ds, val_ds, test_ds = loader.build_datasets()
     sampler, batch_sampler = SamplerFactory.get_sampler(cfg, train_ds)
 
@@ -54,41 +62,29 @@ def main(cfg: DictConfig):
         batch_sampler=batch_sampler
     )
 
-    model = get_model(cfg)
+    model = get_model(cfg, training_mode=training_mode)
+    loss_fn = get_loss(cfg, training_mode=training_mode)
 
-    loss_fn = get_loss(cfg)
-
-    mode_key = training_mode.name.lower()
-
-    # Get learning rate
     try:
         mode_key = training_mode.name.lower() 
         space_key = space.value 
-        
-        lr = cfg.model.optimizer_params[mode_key][space_key]
-        
+
+        lr_lp = cfg.model.optimizer_params[mode_key][space_key]['lr_lp']
+        lr_ft = cfg.model.optimizer_params[mode_key][space_key]['lr_ft']
     except Exception:
         available_params = OmegaConf.to_container(cfg.model.optimizer_params)
-        raise KeyError(
-            f"Could not find LR for mode='{mode_key}' and space='{space_key}' "
-            f"in {cfg.model.name}.yaml. Available optimizer_params: {available_params}"
-            )
+        raise KeyError(f"Could not find LR for mode='{mode_key}' and space='{space_key}'")
 
-    optimizer = torch.optim.AdamW(
-        model.parameters(), 
-        lr=lr, 
-        weight_decay=cfg.optimizer.weight_decay
-    )
+
     trainer = Trainer(
         cfg=cfg,
         model=model,
         loss_fn=loss_fn,
-        optimizer=optimizer,
         train_loader=train_loader,
         eval_loader=val_loader
     )
 
-    trainer.train(num_epochs=cfg.epochs)
+    trainer.fit(lr_lp, lr_ft)
 
 if __name__ == "__main__":
     main()

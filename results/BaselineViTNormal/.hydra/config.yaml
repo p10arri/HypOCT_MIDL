@@ -2,38 +2,21 @@ space:
   name: euclidean
   curvature: 0.0
   thau: 0.1
+  training_mode: classification
 model:
-  name: dino
+  name: baseline
   encoder:
     params:
-      encoder_version: vit_small_patch16_224.dino
+      encoder_version: vit_small_patch16_224.augreg_in21k
       emb_dim: 512
-      freeze: false
-      clip_radius: 2.3
+      freeze: true
       pretrained: true
-      space: ${space.name}
-      encoder_variant: DINO
+      encoder_variant: BASELINE
   optimizer_params:
-    supervised:
-      euclidean: 3.0e-05
-      spherical: 3.0e-05
-      hyperbolic: 3.0e-05
-    simsiam:
+    classification:
       euclidean:
-        encoder: 2.0e-06
-        projector: 1.0e-05
-        predictor: 0.0001
-        riemann_head: 1.0e-05
-      spherical:
-        encoder: 2.0e-06
-        projector: 1.0e-05
-        predictor: 0.0001
-        riemann_head: 1.0e-05
-      hyperbolic:
-        encoder: 5.0e-06
-        projector: 2.0e-05
-        predictor: 0.0001
-        riemann_head: 5.0e-06
+        lr_lp: 0.001
+        lr_ft: 3.0e-05
 augmentations:
   name: normal
   _transform_class_: NormalTrainTrasform
@@ -44,13 +27,16 @@ optimizer:
   weight_decay: 0.01
   simsiam:
     warmup_lr: 10
-experiment: EuclideanDINO
+experiment: BaselineViTNormal
 simsiam: false
+training_mode: ${oc.select:simsiam_mode, ${space.training_mode}}
 seed: 42
 image_size:
 - 224
 - 224
-epochs: 500
+epochs:
+  linear_probing: 300
+  finetuning: 300
 eval_frequency: 5
 early_stopping_patience: 10
 save_checkpoint_enabled: true
@@ -58,7 +44,7 @@ resume_from: null
 data:
   dataset: nineclasses
   image_size: 224
-  batch_size: 128
+  batch_size: 256
   num_workers: 4
   pin_memory: true
   num_classes: 9

@@ -11,12 +11,25 @@ encoder:
     encoder_variant: ViT
 
 optimizer_params:
-    supervised:
-      euclidean: 3e-5
-      spherical: 3e-5
-      hyperbolic: 3e-5
-    simsiam:
-      euclidean: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
-      spherical: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
-      hyperbolic: {'encoder': 5e-6, 'projector': 2e-5, 'predictor': 1e-4, 'riemann_head': 5e-6}
+    contrastive:
+      euclidean: 
+        lr_lp: 1e-3
+        lr_ft: 3e-5
+      spherical:
+        lr_lp: 1e-3
+        lr_ft: 3e-5
+      hyperbolic:
+        lr_lp: 1e-3
+        lr_ft: 3e-5
+    
+
+# optimizer_params:
+#     supervised:
+#       euclidean: 3e-5
+#       spherical: 3e-5
+#       hyperbolic: 3e-5
+#     simsiam:
+#       euclidean: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
+#       spherical: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
+#       hyperbolic: {'encoder': 5e-6, 'projector': 2e-5, 'predictor': 1e-4, 'riemann_head': 5e-6}
       

@@ -14,8 +14,12 @@ class EncoderVariant(Enum):
     BASELINE = 'baseline'
 
 class TrainingMode(Enum):
-    SUPERVISED = False
-    SIMSIAM = True
+    # Standard classification: 1 image -> logits -> CrossEntropy
+    CLASSIFICATION = "classification" 
+    # Self-supervised/Metric: 2 views -> embeddings -> PairwiseCELoss
+    CONTRASTIVE = "contrastive"       
+    # Siamese SSL: 2 views -> projection/prediction head -> Cosine Similarity
+    SIMSIAM = "simsiam"
 
 class DatasetSplit(Enum):
     TRAIN = "train"

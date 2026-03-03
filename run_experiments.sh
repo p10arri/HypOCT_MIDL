@@ -1,0 +1,77 @@
+#!/bin/bash
+
+# List of experiments to run
+# Format: python main.py experiment=NAME parameter=VALUE
+
+echo "🚀 Starting Experiment Suite..."
+
+# Baseline
+python main.py experiment=BaselineViTNormal \
+    model=baseline \
+    model.encoder.params.encoder_version="vit_small_patch16_224.augreg_in21k" \
+    space=euclidean \
+    augmentations=normal\
+
+python main.py experiment=BaselineDINONormal \
+    model=baseline \
+    model.encoder.params.encoder_version="vit_small_patch16_224.dino" \
+    space=euclidean \
+    augmentations=normal\
+
+python main.py experiment=BaselineViTHeavy \
+    model=baseline \
+    model.encoder.params.encoder_version="vit_small_patch16_224.augreg_in21k" \
+    space=euclidean \
+    augmentations=heavy\
+
+python main.py experiment=BaselineDINOHeavy  \
+    model=baseline \
+    model.encoder.params.encoder_version="vit_small_patch16_224.dino" \
+    space=euclidean \
+    augmentations=heavy\
+
+# Spherical
+python main.py experiment=SphViTNormal \
+    model=vit \
+    space=spherical \
+    augmentations=normal\
+
+python main.py experiment=SphDINONormal \
+    model=dino \
+    space=spherical \
+    augmentations=normal\
+
+python main.py experiment=SphViTHeavy \
+    model=vit \
+    space=spherical \
+    augmentations=heavy\
+
+python main.py experiment=SphDINOHeavy  \
+    model=dino \
+    space=spherical \
+    augmentations=heavy\
+
+# Hyperbolic
+python main.py experiment=HypViTNormal \
+    model=vit \
+    space=hyperbolic \
+    augmentations=normal\
+
+python main.py experiment=HypDINONormal \
+    model=dino \
+    space=spherical \
+    augmentations=normal\
+
+python main.py experiment=HypViTHeavy \
+    model=vit \
+    space=spherical \
+    augmentations=heavy\
+
+python main.py experiment=HypDINOHeavy  \
+    model=dino \
+    space=spherical \
+    augmentations=heavy\
+
+echo "✅ All experiments completed!"
+
+python evaluate.py

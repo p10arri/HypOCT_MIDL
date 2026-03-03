@@ -36,9 +36,9 @@ class Trainer:
                 cfg: DictConfig, 
                 model: nn.Module,
                 loss_fn: nn.Module,
-                optimizer: Optimizer,
                 train_loader: DataLoader, 
                 eval_loader: DataLoader,               
+                optimizer: Optimizer = None,
                 scheduler: Optional[_LRScheduler] = None
                 ):
 
@@ -46,7 +46,7 @@ class Trainer:
         seed_all(cfg.seed)
         self.device = self._setup_device()
         
-        self.training_mode = TrainingMode(cfg.simsiam)
+        self.training_mode = TrainingMode(cfg.training_mode)
         self.space = Space(cfg.space.name)
 
         self.model = model.to(self.device)
@@ -71,8 +71,10 @@ class Trainer:
         self.global_step = 0
         self.early_stopping_patience = self.cfg.get("early_stopping_patience", None)
         self.early_stop_counter = 0
-        self.monitor_mode = "max" if self.training_mode == TrainingMode.SUPERVISED else "min"
-        self.best_score = -float('inf') if self.monitor_mode == "max" else float('inf')
+        self.monitor_mode = "max"
+        self.best_score = -float('inf')
+        self.training_stage = "init" # Track current training stage
+        self.total_epochs_run = 0   # Track absolute progress across phases
 
         self.model_save_path: Path = Path(cfg.model_path)
         self.model_save_path.mkdir(parents=True, exist_ok=True)
@@ -105,6 +107,9 @@ class Trainer:
         for key in batch:
             if isinstance(batch[key], torch.Tensor):
                 batch[key] = batch[key].to(self.device)
+            elif isinstance(batch[key], list): # two augmented views
+                #skip if its a list of strings
+                batch[key] = [v.to(self.device) if isinstance(v, torch.Tensor) else v for v in batch[key]]
         return batch
 
     def adjust_learning_rate(self, epoch: int, max_epoch: int):        
@@ -172,71 +177,114 @@ class Trainer:
         self.best_score = checkpoint["best_score"]
         
         logger.info(f"Checkpoint loaded successfully! \n Resumed at epoch {self.current_epoch}")
-
+    
     def _train_step(self, batch: Dict[str, torch.Tensor]) -> float:
         self.model.train()
-
         batch = self._move_batch_to_device(batch)
         images = batch['img']
         targets = batch['label']
         self.optimizer.zero_grad()
 
-        if isinstance(images, list):
-            images = [img.to(self.device) for img in images]
-            outputs = self.model(*images) # Pass x1, x2
-            loss, stats = self.loss_fn(*outputs, targets)
-        else:
-            outputs = self.model(images.to(self.device))
+        if self.training_mode == TrainingMode.CLASSIFICATION:
+            # images is a single Tensor
+            outputs = self.model(images)
             loss, stats = self.loss_fn(outputs, targets)
+            
+        elif self.training_mode == TrainingMode.CONTRASTIVE:
+            # images is a list [view1, view2]
+            z1 = self.model(images[0])
+            z2 = self.model(images[1])
+            loss, stats = self.loss_fn(z1, z2)
+            outputs = z1
+            
+        elif self.training_mode == TrainingMode.SIMSIAM:
+            # SimSiam logic (assumes model returns projections/predictions) #TODO: Not integrated
+            p1, p2, z1, z2 = self.model(images[0], images[1])
+            loss, stats = self.loss_fn(p1, p2, z1, z2)
+            outputs = z1
         
         loss.backward()
-        # Gradient norm
-        grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), float('inf'))
-        
+        grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
         self.optimizer.step()
 
-        # Embeddings norm
         norm = torch.norm(outputs, dim=-1).mean().item()
-        
         stats.update({"embedding_norm": norm, "grad_norm": grad_norm})
-        # logger.debug(f"Stats: {stats}")
         return loss.item(), stats
-    
-    @torch.no_grad()
-    def evaluate(self) -> Dict[str, float]:
-        self.model.eval()
 
+    @torch.no_grad()
+    def evaluate(self) -> float:
+        self.model.eval()
+        eval_metrics = {}
         total_loss, total_batches = 0.0, 0
+        
+        # For Classification Accuracy
+        correct = 0
+        total_samples = 0
+
         for batch in self.eval_loader:
             batch = self._move_batch_to_device(batch)
-            
-            inputs, targets = batch["image"], batch.get("label", None)
-            outputs = self.model(inputs)
-            loss = self.loss_fn(outputs, targets)
+            images = batch['img']
+            targets = batch['label']
+
+            if self.training_mode == TrainingMode.CLASSIFICATION:
+                outputs = self.model(images)
+                loss, stats = self.loss_fn(outputs, targets)
+                # Accuracy calc
+                preds = torch.argmax(outputs, dim=1)
+                correct += (preds == targets).sum().item()
+                total_samples += targets.size(0)
+            else:
+                # Use first view for SSL/Contrastive validation loss
+                img_v = images[0] if isinstance(images, list) else images
+                z1 = self.model(img_v)
+                # Eval loss is a placeholder
+                loss = torch.tensor(0.0).to(self.device) 
+                stats = {}
             
             total_loss += loss.item()
             total_batches += 1
-        avg_loss = total_loss /total_batches
 
-        wandb.log({
-                "eval/loss": avg_loss,
-                "epoch": self.current_epoch,
-            }, step=self.global_step)
-        
-        logger.info(f"Eval loss: {avg_loss:.4f}")
-        return {"eval/loss": avg_loss}
+        avg_loss = total_loss / total_batches
+        eval_metrics["eval/loss"] = avg_loss
 
+        # Logic accuracy for checkpointing
+        if self.training_mode == TrainingMode.CLASSIFICATION:
+            score = correct / total_samples
+            eval_metrics["eval/accuracy"] = score
+        else:
+            # SSL Metric Learning Recall
+            recall_head, recall_body, _, _ = self.evaluator.evaluate_head_body(
+                self.model, self.eval_loader
+            )
+            eval_metrics["eval/recall_head"] = recall_head
+            eval_metrics["eval/recall_body"] = recall_body
+            # Use the RecallHead@1 as score
+            score = recall_head["recall@1"] if isinstance(recall_head, dict) else recall_head 
 
+        # Log to wandb
+        wandb_logs = {"global_step": self.global_step, "epoch": self.current_epoch}
+        for k, v in eval_metrics.items():
+            if isinstance(v, dict):
+                for sub_k, sub_v in v.items(): wandb_logs[f"{k}/{sub_k}"] = sub_v
+            else: wandb_logs[k] = v
+        wandb.log(wandb_logs)
 
+        logger.info(f"Epoch {self.current_epoch} | Score: {score:.4f} | Loss: {avg_loss:.4f}")
+        is_best = self.save_checkpoint(score)
+        self.model.train()
+        return score, is_best
 
     def train(self, num_epochs: int, resume_from: bool = False):
         logger.disable("src.evaluator")       
 
-        logger.info("Starting training")
-        progress_bar = tqdm(total=num_epochs * len(self.train_loader), desc="Training", dynamic_ncols=True)
+        remaining_epochs = num_epochs - self.current_epoch
+
+        logger.info(f"Training stage: {self.training_stage} for a remaining of {remaining_epochs} epochs")
+
+        progress_bar = tqdm(total=num_epochs * len(self.train_loader), desc=f"Training[{self.training_stage}]", dynamic_ncols=True)
 
         if resume_from:
-            checkpoint_path = self.model_save_path / "latest_model.pt"
+            checkpoint_path = self.model_save_path / self.training_stage / "latest_model.pt"
             logger.info(f"Resuming training from latest model of run: {self.cfg.experiment}")
 
             if checkpoint_path.exists():
@@ -262,19 +310,21 @@ class Trainer:
                 self.global_step += 1
 
                 wandb.log({
-                    "train/loss": loss, 
+                    "train/loss": loss,
+                    "train/stage_id": 1 if self.training_stage == "linear_probing" else 2,
+                    "stage": self.training_stage,
                     **{f"train/{k}": v for k, v in stats.items()}
                 }, step=self.global_step)
                 
-                progress_bar.set_description(f"Epoch {epoch+1} Loss {loss:.4f}")
+                progress_bar.set_description(f"Stage: {self.training_stage} | Epoch: {epoch+1} | Loss: {loss}")
                 progress_bar.update(1)
 
             avg_train_loss = epoch_loss / len(self.train_loader)
             wandb.log({
                 "epoch": epoch,
+                "stage": self.training_stage,
                 "train/epoch_loss": avg_train_loss
             }, step=self.global_step)
-
 
 
             if self.scheduler:
@@ -283,68 +333,73 @@ class Trainer:
             
             # Evaluation checkpoint
             if (epoch + 1) % self.cfg.eval_frequency == 0:
-                eval_metrics = {}
-
-                if self.training_mode == TrainingMode.SUPERVISED:
-                    recall_head, recall_body, _, _  = self.evaluator.evaluate_head_body(
-                        self.model,
-                        self.eval_loader,
-                        )
-                    eval_metrics.update({
-                        "eval/recall_head": recall_head,
-                        "eval/recall_body": recall_body
-                    })
-                    
-                    eval_loss = recall_head["recall@1"] if isinstance(recall_head, dict) else recall_head
-
-                    logger.debug(f"recall_head: {recall_head}")
-                    logger.debug(f"eval_loss: {eval_loss}")
-
-                else:
-                    backbone = model.backbone
-                    
-                    # kNN monitoring
-                    num_classes = len(self.train_loader.dataset.classes)
-                    knn_predictions =self.evaluator.evaluate_knn(
-                        model=backbone,
-                        memory_loader=self.train_loader,
-                        test_loader=self.val_loader,
-                        classes=num_classes,
-                    )
-                    eval_metrics.update({"eval/knn": knn_predictions})
-                    
-                    # topk
-                    topk_metrics = self.evaluator.evaluate_topk(
-                        model=backbone,
-                        dataloader= self.eval_loader,
-                        )
-                    eval_metrics.update({"eval/topk": topk_metrics})
-                    eval_loss = topk_metrics["top1"]
-
-                wandb_logs = {
-                    "global_step": self.global_step,
-                    "epoch": epoch
-                }
-                for k, v in eval_metrics.items():
-                    if isinstance(v, list): # recall/topk
-                        for i, val in v:
-                            wandb_logs[f"{k}/{i}"] = val
-                    else:
-                         wandb_logs[k] = v
-                wandb.log(wandb_logs)
-
-                is_best = self.save_checkpoint(eval_loss)
-
+                score, is_best = self.evaluate()
                 if self.early_stopping_patience:
                     if is_best:
                         self.early_stop_counter = 0
                     else:
                         self.early_stop_counter += 1
-                        logger.warning(f"No improvement in eval_loss for {self.early_stop_counter} eval steps")
                         if self.early_stop_counter >= self.early_stopping_patience:
-                            logger.warning(f"Early stopping triggered after {epoch} epochs")
-                            break  # exit training loop
-
+                            logger.warning(f"Early stopping triggered at epoch {epoch}")
+                            break
         progress_bar.close()
-        wandb.finish()
+        # wandb.finish()
         logger.info("Training completed")
+   
+    def toggle_backbone_freeze(self, freeze: bool):
+        # Set everything to NOT trainable
+        for param in self.model.parameters():
+            param.requires_grad = False
+            
+        # Only unfreeze the head
+        if freeze:
+            for param in self.model.model.head.parameters():
+                param.requires_grad = True
+            logger.info("Backbone is FROZEN. Only Head is training.")
+        else:
+            # Fine-Tuning: Everything is trainable
+            for param in self.model.parameters():
+                param.requires_grad = True
+            logger.info("Backbone is UNFROZEN.")
+
+        # Debug trainable layers
+        trainable_params = [name for name, p in self.model.named_parameters() if p.requires_grad]
+        logger.info(f"Actual Trainable Params: {len(trainable_params)}")
+        for name in trainable_params:
+            logger.debug(f"Training: {name}")
+        
+    def fit(self, lr_lp:float, lr_ft:float):
+        """Linear Probing then Fine-Tuning phases."""
+        
+        # --- LINEAR PROBING ---
+        epochs_lp = self.cfg.get("epochs.linear_probing", 50)
+        if epochs_lp > 0:
+            logger.info(">>> STARTING PHASE 1: LINEAR PROBING")
+            self.training_stage = "linear_probing"
+            self.toggle_backbone_freeze(freeze=True)
+            # Re-initialize optimizer for only trainable params
+            self.optimizer = torch.optim.AdamW(
+                filter(lambda p: p.requires_grad, self.model.parameters()), 
+                lr=lr_lp, 
+                weight_decay=self.cfg.optimizer.weight_decay
+            )
+            self.train(num_epochs=epochs_lp)
+
+        # --- FINE-TUNING ---
+        logger.info(">>> STARTING PHASE 2: FINE-TUNING")
+        self.training_stage = "finetuning"
+        self.toggle_backbone_freeze(freeze=False)
+        
+        # Set a much lower learning rate for fine-tuning
+        self.optimizer = torch.optim.AdamW(
+            self.model.parameters(), 
+            lr=lr_ft, 
+            weight_decay=self.cfg.optimizer.weight_decay
+        )
+        
+        # Continue training until the total epochs specified in cfg
+        epochs_ft = self.cfg.get("epochs.finetuning", 100)
+        total_epochs = epochs_lp + epochs_ft
+        self.train(num_epochs=total_epochs)
+
+        wandb.finish()

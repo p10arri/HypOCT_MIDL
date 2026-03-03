@@ -27,7 +27,7 @@ def get_augmentations(transform_size:int, aug_mode:str, two_views:bool):
     else:
         raise ValueError(f"Unsupported augmentation mode: {aug_mode}")
 
-    test_aug = TestTransform(transform_size=transform_size)
+    test_aug = TestTransform(transform_size=transform_size, two_views=two_views)
     return train_aug, test_aug
 
 
@@ -141,7 +141,8 @@ class HeavyTrainTransform(object):
             return self.transform(sample)
     
 class TestTransform(object):
-    def __init__(self, transform_size=224):
+    def __init__(self, transform_size=224, two_views=False):
+            self.two_views = two_views
             # slightly larger resize to maintain aspect ratio before crop
             resize_dim = int((256 / 224) * transform_size)
 
@@ -161,7 +162,11 @@ class TestTransform(object):
             ])
 
     def __call__(self, sample):
-        return self.transform(sample)
+        if self.two_views:
+            return self.transform(sample), self.transform(sample)
+        else:
+            return self.transform(sample)
+
 
 # class GaussianBlurSimSiam(object):
 #     """Gaussian blur augmentation for SimSiam"""

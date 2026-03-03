@@ -236,9 +236,9 @@ if __name__ == "__main__":
             logger.error("No experiment folders found in /results")
             sys.exit(1)
 
-        # Sort: Process Euclidean first so baselines exist for Delta CMs
+        # Sort: Process Baseline first so baselines exist for Delta CMs
         def sort_priority(name):
-            return 0 if "euclidean" in name.lower() else 1
+            return 0 if "baseline" in name.lower() else 1
             
         exp_folders.sort(key=sort_priority)
         

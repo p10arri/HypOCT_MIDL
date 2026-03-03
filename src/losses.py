@@ -2,37 +2,38 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 from typing import Dict, Tuple, Optional
+from loguru import logger
 
 from src.utils.hyperbolic_function import HyperbolicSpace
 from src.utils.enums import TrainingMode, Space, EncoderVariant
 
 
 
-def get_loss(cfg) -> nn.Module:
+def get_loss(cfg, training_mode: TrainingMode) -> nn.Module:
     space = Space(cfg.space.name)
     model_variant = EncoderVariant(cfg.model.name)
-    training_mode = TrainingMode(cfg.simsiam)
 
-    if training_mode == TrainingMode.SIMSIAM:
-        loss_fn =  HyperbolicSimSiamLoss(space=space, curvature=cfg.space.curvature,tau=cfg.space.tau)
+    if training_mode == TrainingMode.CLASSIFICATION:
+        logger.info("Using CrossEntropyLoss for Classification")
+        return CrossEntropyLoss()
+    
+    elif training_mode == TrainingMode.CONTRASTIVE:
+        logger.info(f"Using PairwiseCELoss for {space.value} space")
+        # Ensure your PairwiseCELoss returns (loss, stats_dict)
+        return PairwiseCELoss(space=space, curvature=cfg.space.curvature,thau=cfg.space.thau)
 
-    else:
-        if model_variant == EncoderVariant.BASELINE:
-            loss_fn = CrossEntropyLoss()
-        else:
-            loss_fn = PairwiseCELoss(space=space, curvature=cfg.space.curvature, tau=cfg.space.tau)
-    return loss_fn 
-
+    elif training_mode == TrainingMode.SIMSIAM:
+        logger.info("Using SimSiam Negative Cosine Similarity Loss")
+        return HyperbolicSimSiamLoss(space=space, curvature=cfg.space.curvature,thau=cfg.space.thau)
 
 class PairwiseCELoss(nn.Module): 
     """
-    Commonly used for Metric Learning (ViT/DINO).
     Supports Euclidean (Cosine) and Hyperbolic distances.
     """
-    def __init__(self, space: Space, tau: float = 0.2, curvature: float = 0.1):
+    def __init__(self, space: Space, thau: float = 0.2, curvature: float = 0.1):
         super().__init__()
         self.space = space
-        self.tau = tau
+        self.thau = thau
         self.c = curvature
         
         if self.space == Space.HYPERBOLIC:
@@ -57,8 +58,8 @@ class PairwiseCELoss(nn.Module):
         # Mask out self-similarity (diagonal) with a large negative value
         eye_mask = torch.eye(bsize, device=device) * 1e9
 
-        logits00 = self._get_distance_matrix(x, x) / self.tau - eye_mask
-        logits01 = self._get_distance_matrix(x, y) / self.tau
+        logits00 = self._get_distance_matrix(x, x) / self.thau - eye_mask
+        logits01 = self._get_distance_matrix(x, y) / self.thau
 
         logits = torch.cat([logits01, logits00], dim=1)
         
@@ -81,18 +82,18 @@ class HyperbolicSimSiamLoss(nn.Module):
     Implementation of SimSiam loss adapted for different geometries.
     Note: For Euclidean, it typically uses negative cosine similarity.
     """
-    def __init__(self, space: Space, curvature: float = 0.1, tau: float = 0.1):
+    def __init__(self, space: Space, curvature: float = 0.1, thau: float = 0.1):
         super().__init__()
         self.space = space
         self.c = curvature
-        self.tau = tau
+        self.thau = thau
         
         if self.space == Space.HYPERBOLIC:
             self.hyp_space = HyperbolicSpace(c=self.c)
 
     def d_func(self, x: torch.Tensor, y: torch.Tensor):
         if self.space == Space.HYPERBOLIC:
-            return self.hyp_space.distance(x, y) / self.tau
+            return self.hyp_space.distance(x, y) / self.thau
         else:
             # Standard SimSiam uses negative cosine similarity: -cos(p, z)
             # This is equivalent to minimizing the angle between them
@@ -110,7 +111,7 @@ class HyperbolicSimSiamLoss(nn.Module):
             "p2/max": p2.max().item(),
         }
 
-        return loss
+        return loss, stats
 
 class CrossEntropyLoss(nn.Module):
     """Standard CE for supervised training with integrated stats logging."""
