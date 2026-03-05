@@ -6,6 +6,7 @@ from pathlib import Path
 from loguru import logger
 from omegaconf import OmegaConf, DictConfig
 import monai
+import pandas as pd
 
 from src.data.dataset_builder import NineClassesDatasetLoader
 from src.data.augmentations import get_augmentations
@@ -110,9 +111,7 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
     
     # Baseline generation
     if is_baseline:
-        # Get trained encoder
-        encoder_baseline = "vit" if "vit" in cfg.model.encoder.params.encoder_version else "dino"
-        baseline_path = baseline_dir / f"baseline_cm_{encoder_baseline}-{aug_type}.npy"
+        baseline_path = baseline_dir / f"baseline_cm_{encoder_variant.lower()}-{aug_type}.npy"
         evaluator.save_baseline_metrics(results, path=baseline_path)
         logger.success(f"Saved baseline: {baseline_path}")
 
@@ -201,8 +200,6 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
 
 
 def save_results_to_csv(results: dict, metadata: dict, output_path: str):
-    import pandas as pd
-
     row = {**metadata}
 
     # Add Recall Metrics (Mapping head_recall@k to head_R@k)
@@ -230,16 +227,29 @@ def save_results_to_csv(results: dict, metadata: dict, output_path: str):
         row[f"{class_id}_u_stat"] = test_res["u_statistic"]
         row[f"{class_id}_p_val"] = test_res["p_value"]
 
-    # Append to CSV
-    df_new = pd.DataFrame([row])
+    # Append to CSV or update values if experiment exists
     if os.path.exists(output_path):
-        df_existing = pd.read_csv(output_path)
-        df_final = pd.concat([df_existing, df_new], ignore_index=True)
+        df = pd.read_csv(output_path)
+        # Check if experiment_name is already in the CSV
+        if row["experiment_name"] in df["experiment_name"].values:
+            logger.info(f"Experiment '{row['experiment_name']}' already exists. Updating row.")
+            
+            # Find the index
+            idx = df[df["experiment_name"] == row["experiment_name"]].index[0]
+            
+            # Update the existing row
+            for key, value in row.items():
+                df.at[idx, key] = value
+        else:
+            # Append new results
+            df_new_row = pd.DataFrame([row])
+            df = pd.concat([df, df_new_row], ignore_index=True)
     else:
-        df_final = df_new
+        # Create new file if it doesn't exist
+        df = pd.DataFrame([row])
 
-    df_final.to_csv(output_path, index=False)
-    logger.info(f"Results appended to {output_path}")
+    df.to_csv(output_path, index=False)
+    logger.info(f"Results saved in {output_path}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate a experiment")
@@ -282,7 +292,7 @@ if __name__ == "__main__":
         logger.info("Generating Global Class-wise Accuracy Comparison...")
         try:
             # Use a default visualizer instance to access the plotting utility
-            comparison_viz = Visualizer(space=Space.EUCLIDEAN) 
+            comparison_viz = Visualizer(space=Space.EUCLIDEAN, experiment=exp_folders) 
             comparison_viz.plot_class_accuracies(
                 csv_path=csv_summary_path,
                 output_path="results/global_class_accuracy_comparison.png",

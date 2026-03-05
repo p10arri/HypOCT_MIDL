@@ -36,7 +36,7 @@ class Visualizer:
             Space.EUCLIDEAN: "Euc"
         }
         geo = geo_map.get(self.space, "")
-        return f"{prefix}{geo}{self.encoder_variant.upper()}"
+        return f"{prefix}{geo}{self.encoder_variant}"
 
     def plot_embeddings(self, embs: np.ndarray, labels: np.ndarray, path: str, title: str = "Embedding Projection"):
         """Main plotting entry point with support for Hyperbolic UMAP."""
@@ -312,8 +312,16 @@ class Visualizer:
         Parses the evaluation_summary.csv and plots a grouped bar chart 
         using NineClassesLabel enum for professional naming.
         """
+        if not os.path.exists(csv_path):
+            logger.warning(f"CSV not found at {csv_path}. Skipping plot.")
+            return
+
         # Load the data
         df = pd.read_csv(csv_path)
+        if df.empty:
+            logger.warning("Summary CSV is empty!")
+            return
+
         
         # Identify columns that contain class accuracies
         class_acc_cols = [c for c in df.columns if "accuracy" in c and "class_" in c]
@@ -332,7 +340,7 @@ class Visualizer:
         plot_df['Class Name'] = plot_df['id'].apply(lambda x: NineClassesLabel.to_name(x)[0])
 
         # Initialize the plot
-        plt.figure(figsize=(15, 7))
+        plt.figure(figsize=(20, 8))
         sns.set_style("whitegrid")
         
         # Create grouped bar chart
@@ -348,28 +356,27 @@ class Visualizer:
         plt.title(title, fontsize=16, fontweight='bold', pad=20)
         plt.ylabel("Accuracy Score", fontsize=12)
         plt.xlabel("Class", fontsize=12)
-        plt.ylim(0, 1.1) 
+        plt.ylim(0, 1.15) 
         plt.xticks(rotation=15) # Slight rotation for better readability of labels
         
         # Legend outside the plot
         plt.legend(title='Experiment', bbox_to_anchor=(1.01, 1), loc='upper left', borderaxespad=0.)
         
         # Add value annotations on top of bars
-        for i,p in enumerate(ax.patches):
+        for p in ax.patches:
             height = p.get_height()
-            stagger = 15 if i % 2 == 0 else 5
             
             if height > 0:
                 ax.annotate(f'{height:.2f}', 
                             (p.get_x() + p.get_width() / 2., height), 
                             ha='center', 
-                            va='center', 
-                            xytext=(0, stagger), # dynamic offset
+                            va='bottom', 
+                            xytext=(0, 3), # vertical offset
                             textcoords='offset points',
                             fontsize=8, 
                             fontweight='bold',
-                            rotation=60,
-                            bbox=dict(facecolor='white', alpha=0.4, edgecolor='none', pad=1) # semi-transparent box to improve legibility if crowded
+                            rotation=90,
+                            clip_on=True,
                             )
 
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
