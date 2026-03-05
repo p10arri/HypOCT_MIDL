@@ -1,4 +1,5 @@
 name: adam
 weight_decay: 0.01
+warmup_epochs: 10
 simsiam:
   warmup_lr: 10

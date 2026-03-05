@@ -80,7 +80,7 @@ class Trainer:
         self.model_save_path.mkdir(parents=True, exist_ok=True)
 
         self._setup_wandb()
-        logger.info(f"Trainer initialized for {self.training_mode.name}-{self.space.name}-{self.model.encoder_variant}")
+        logger.info(f"Trainer initialized for {self.training_mode.name}-{self.space.name}-{self.model.encoder_variant.upper()}")
 
     def _setup_device(self):
         return torch.device(self.cfg.device)
@@ -113,8 +113,8 @@ class Trainer:
         return batch
 
     def adjust_learning_rate(self, epoch: int, max_epoch: int):        
-        if self.training_mode != TrainingMode.SIMSIAM:
-            return  # only apply to SimSiam
+        if self.training_mode != TrainingMode.CLASSIFICATION:
+            return  
 
         warmup_epochs = self.cfg.optimizer.warmup_epochs
         for param_group in self.optimizer.param_groups:
@@ -204,7 +204,7 @@ class Trainer:
             outputs = z1
         
         loss.backward()
-        grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
+        grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.cfg.grad_clip)
         self.optimizer.step()
 
         norm = torch.norm(outputs, dim=-1).mean().item()
@@ -234,7 +234,7 @@ class Trainer:
                 correct += (preds == targets).sum().item()
                 total_samples += targets.size(0)
             else:
-                # Use first view for SSL/Contrastive validation loss
+                # Use first view for Contrastive validation loss
                 img_v = images[0] if isinstance(images, list) else images
                 z1 = self.model(img_v)
                 # Eval loss is a placeholder
@@ -302,7 +302,8 @@ class Trainer:
             if hasattr(self.train_loader.batch_sampler, "set_epoch"):
                 self.train_loader.batch_sampler.set_epoch(epoch)
 
-            self.adjust_learning_rate(epoch, num_epochs)
+            if not self.scheduler:
+                self.adjust_learning_rate(epoch, num_epochs)
                 
             for batch in self.train_loader:
                 loss, stats = self._train_step(batch)

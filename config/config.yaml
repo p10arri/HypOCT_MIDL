@@ -14,10 +14,11 @@ training_mode: ${oc.select:simsiam_mode, ${space.training_mode}} # use space.tra
 
 seed: 42
 image_size: [224, 224]
+grad_clip: 1.0
 epochs: 
   linear_probing: 500
   finetuning: 500
-eval_frequency: 5
+eval_frequency: 2
 early_stopping_patience: 10        # options: null or integer. Stop if no improvement in 'patience' evaluation epochs
 save_checkpoint_enabled: true
 resume_from: null         # path or null to start fresh

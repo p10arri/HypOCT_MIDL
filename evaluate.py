@@ -195,7 +195,7 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
         except FileNotFoundError as e:
             logger.warning(f"Could not generate Delta CM: {e}")
     
-    logger.info(f"All plots saved to: {viz_path}")
+    logger.info(f"All plots saved to: {viz_dir}")
 
 
 

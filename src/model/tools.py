@@ -29,13 +29,13 @@ def freeze_patch_embed(model: nn.Module):
         # for i in range(num_block):
         #     _freeze_module(model.blocks[i])
 
-def get_projection_layer(space, hyp_c=0, clip_r=0) -> nn.Module:
+def get_projection_layer(space, hyp_c=0, clip_r=0, emb_dim=None) -> nn.Module:
         """Determines the projection layer based on the geometric space."""
         if space == Space.HYPERBOLIC:
             return ToPoincare(c=hyp_c, clip_r=clip_r)
         
         elif space == Space.SPHERICAL:
-            return NormLayer()
+            return nn.Sequential(nn.BatchNorm1d(emb_dim), NormLayer())
         elif space == Space.EUCLIDEAN:
             return nn.Identity()
         else: 

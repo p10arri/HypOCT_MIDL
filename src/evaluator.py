@@ -105,13 +105,11 @@ class Evaluator:
             dist_m = -hyp_space.distance(x_emb, x_emb)
         
         else:
-        # elif self.space == Space.SPHERICAL or self.space == Space.EUCLIDEAN:
             # cosine similarity (dot product of normalized embs)
             x_norm = nn.functional.normalize(x_emb, p=2, dim=1)
             dist_m = x_norm @ x_norm.t()
             
-        # else: # Euclidean
-        #     dist_m = x_emb @ x_emb.t()
+
         
         dist_m = dist_m.cpu()
         y_emb = y_emb.cpu() 
@@ -262,7 +260,7 @@ class Evaluator:
             if isinstance(x, list): x = torch.stack(x)
             x = x.to(self.device)
             feature = model(x)
-            feature = nn.functional.normalize(feature, dim=1)
+            # feature = nn.functional.normalize(feature, dim=1) #TODO: test for HypVitNormal
             feature_bank.append(feature)
             feature_labels.append(y)
 

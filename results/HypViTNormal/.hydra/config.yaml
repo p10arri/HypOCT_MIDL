@@ -34,6 +34,7 @@ augmentations:
 optimizer:
   name: adam
   weight_decay: 0.01
+  warmup_epochs: 10
   simsiam:
     warmup_lr: 10
 experiment: HypViTNormal
@@ -43,10 +44,11 @@ seed: 42
 image_size:
 - 224
 - 224
+grad_clip: 1.0
 epochs:
   linear_probing: 500
   finetuning: 500
-eval_frequency: 5
+eval_frequency: 2
 early_stopping_patience: 10
 save_checkpoint_enabled: true
 resume_from: null

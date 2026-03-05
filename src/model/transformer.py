@@ -37,11 +37,11 @@ class Transformer(nn.Module):
         if freeze:
             freeze_patch_embed(backbone)
 
-        projection = get_projection_layer(space, hyp_c, clip_radius)
+        projection = get_projection_layer(space, hyp_c, clip_radius, emb_dim)
         
         backbone_dim = backbone.num_features
         head = nn.Sequential(
-            nn.Linear(backbone_dim, emb_dim), # TODO: random linear layer (not trained) follow HypViT paper
+            nn.Linear(backbone_dim, emb_dim), # TODO: random linear layer (not trained) follow HypViT paper. IN THE PAPER THEY DO TRAIN IT!! https://github.com/htdt/hyp_metric/blob/master/model.py
             projection
         )
 
