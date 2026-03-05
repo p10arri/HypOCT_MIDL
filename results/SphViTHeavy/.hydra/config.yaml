@@ -13,7 +13,7 @@ model:
       clip_radius: 2.3
       pretrained: true
       space: ${space.name}
-      encoder_variant: ViT
+      encoder_variant: vit
   optimizer_params:
     contrastive:
       euclidean:
@@ -43,8 +43,8 @@ image_size:
 - 224
 - 224
 epochs:
-  linear_probing: 300
-  finetuning: 300
+  linear_probing: 500
+  finetuning: 500
 eval_frequency: 5
 early_stopping_patience: 10
 save_checkpoint_enabled: true
@@ -57,7 +57,7 @@ data:
   pin_memory: true
   num_classes: 9
   sampling:
-    m_per_class: 4
+    m_per_class: 8
 device: cuda
 results_path: results/
 model_path: ${hydra:run.dir}/models

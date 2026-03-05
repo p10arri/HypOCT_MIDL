@@ -11,7 +11,7 @@ model:
       emb_dim: 512
       freeze: true
       pretrained: true
-      encoder_variant: BASELINE
+      encoder_variant: dino
   optimizer_params:
     classification:
       euclidean:
@@ -35,8 +35,8 @@ image_size:
 - 224
 - 224
 epochs:
-  linear_probing: 300
-  finetuning: 300
+  linear_probing: 500
+  finetuning: 500
 eval_frequency: 5
 early_stopping_patience: 10
 save_checkpoint_enabled: true
@@ -49,7 +49,7 @@ data:
   pin_memory: true
   num_classes: 9
   sampling:
-    m_per_class: 4
+    m_per_class: 8
 device: cuda
 results_path: results/
 model_path: ${hydra:run.dir}/models

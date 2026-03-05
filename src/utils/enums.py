@@ -8,7 +8,7 @@ class Space(Enum):
     SPHERICAL = "spherical"
     HYPERBOLIC = "hyperbolic"
 
-class EncoderVariant(Enum):
+class ModelVariant(Enum):
     DINO = 'dino'
     VIT = 'vit'
     BASELINE = 'baseline'
@@ -84,8 +84,8 @@ class OptimizerType(Enum):
 def to_space(value: str) -> Space:
     return Space(value)
 
-def to_model(value: str) -> EncoderVariant: # Fixed naming from ModelType
-    return EncoderVariant(value)
+def to_model(value: str) -> ModelVariant: # Fixed naming from ModelType
+    return ModelVariant(value)
 
 def to_optimizer(value: str) -> OptimizerType:
     return OptimizerType(value)

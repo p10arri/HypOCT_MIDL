@@ -372,7 +372,7 @@ class Trainer:
         """Linear Probing then Fine-Tuning phases."""
         
         # --- LINEAR PROBING ---
-        epochs_lp = self.cfg.get("epochs.linear_probing", 50)
+        epochs_lp = self.cfg.epochs.linear_probing
         if epochs_lp > 0:
             logger.info(">>> STARTING PHASE 1: LINEAR PROBING")
             self.training_stage = "linear_probing"
@@ -398,8 +398,10 @@ class Trainer:
         )
         
         # Continue training until the total epochs specified in cfg
-        epochs_ft = self.cfg.get("epochs.finetuning", 100)
+        epochs_ft = self.cfg.epochs.finetuning
         total_epochs = epochs_lp + epochs_ft
+
+        self.early_stop_counter = 0 # Restart the patience
         self.train(num_epochs=total_epochs)
 
         wandb.finish()

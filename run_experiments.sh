@@ -9,24 +9,28 @@ echo "🚀 Starting Experiment Suite..."
 python main.py experiment=BaselineViTNormal \
     model=baseline \
     model.encoder.params.encoder_version="vit_small_patch16_224.augreg_in21k" \
+    model.encoder.params.encoder_variant="vit" \
     space=euclidean \
     augmentations=normal\
 
 python main.py experiment=BaselineDINONormal \
     model=baseline \
     model.encoder.params.encoder_version="vit_small_patch16_224.dino" \
+    model.encoder.params.encoder_variant="dino" \
     space=euclidean \
     augmentations=normal\
 
 python main.py experiment=BaselineViTHeavy \
     model=baseline \
     model.encoder.params.encoder_version="vit_small_patch16_224.augreg_in21k" \
+    model.encoder.params.encoder_variant="vit" \
     space=euclidean \
     augmentations=heavy\
 
 python main.py experiment=BaselineDINOHeavy  \
     model=baseline \
     model.encoder.params.encoder_version="vit_small_patch16_224.dino" \
+    model.encoder.params.encoder_variant="dino" \
     space=euclidean \
     augmentations=heavy\
 

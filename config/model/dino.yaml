@@ -8,7 +8,7 @@ encoder:
     clip_radius: 2.3
     pretrained: True
     space: ${space.name}
-    encoder_variant: DINO
+    encoder_variant: dino
 
 optimizer_params:
     contrastive:

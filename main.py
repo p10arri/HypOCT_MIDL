@@ -12,18 +12,19 @@ from src.model.factory import get_model
 from src.losses import get_loss
 from src.utils.enums import (
     Space,
-    EncoderVariant,
+    ModelVariant,
     TrainingMode,
     Augmentation,
 )
 
 @hydra.main(config_path="config", config_name="config.yaml", version_base="1.3")
 def main(cfg: DictConfig):
+    logger.add("runtime.log", rotation="500 MB", backtrace=True, diagnose=True)
     seed_all(cfg.seed)
     logger.info(f"Starting LinearProbing-FineTuning Experiment: {cfg.experiment}")
 
     space = Space(cfg.space.name)
-    model_variant = EncoderVariant(cfg.model.name)
+    model_variant = ModelVariant(cfg.model.name)
     aug_mode = Augmentation(cfg.augmentations.name)
 
     # Get training mode

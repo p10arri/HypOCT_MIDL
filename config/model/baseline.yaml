@@ -6,7 +6,7 @@ encoder:
     emb_dim: 512
     freeze: True
     pretrained: True
-    encoder_variant: BASELINE
+    encoder_variant: vit
 
 optimizer_params:
     classification:

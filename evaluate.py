@@ -17,9 +17,8 @@ from src.visualizer import Visualizer
 from src.utils.enums import Space, Augmentation, TrainingMode, NineClassesLabel
 
 
-# This prevents the UnsupportedInterpolationType error
+# Prevent the UnsupportedInterpolationType error
 def register_custom_resolvers():
-    # If OmegaConf sees ${hydra:run.dir}, it will just return a placeholder or empty string
     if not OmegaConf.has_resolver("hydra"):
         OmegaConf.register_new_resolver("hydra", lambda x: f"hydra_placeholder_{x}")
 
@@ -37,7 +36,7 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
     config_path = base_path / ".hydra" / "config.yaml"
     model_path = base_path / "models" / "best_model.pt"
 
-    baseline_dir = Path("results/baselines")
+    baseline_dir = Path("results/baselines_cm")
 
     if not config_path.exists():
         logger.error(f"Config not found at {config_path}. Is the experiment name correct?")
@@ -56,11 +55,16 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
 
     device = cfg.device
     space = Space(cfg.space.name)
-    encoder_version = cfg.model.encoder.params.encoder_variant
-    training_mode = TrainingMode(cfg.simsiam)
-    
-    
+    encoder_variant = cfg.model.encoder.params.encoder_variant.lower()
 
+    # Get training mode
+    training_mode = TrainingMode(cfg.space.training_mode)
+    is_baseline = (training_mode == TrainingMode.CLASSIFICATION)
+    aug_type = cfg.augmentations.name
+
+
+
+    # Test augmentations and Dataloaders
     _, test_aug = get_augmentations(
         aug_mode=Augmentation.NORMAL.value, 
         transform_size=cfg.data.image_size,
@@ -77,13 +81,15 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
     
     _, _, test_loader = loader.build_dataloaders()
 
-    model = get_model(cfg).to(device)
+    # Load model
+    model = get_model(cfg, training_mode=training_mode).to(device)
     
     logger.info(f"Restoring weights from {model_path}")
     checkpoint = torch.load(model_path, map_location=device)
     model.load_state_dict(checkpoint['model_state_dict'])
     model.eval()
 
+    # Evaluator & Visualizer
     evaluator = Evaluator(
         device=device,
         space=space,
@@ -93,33 +99,49 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
     visualizer = Visualizer(
         space=space,
         hyp_c=cfg.space.curvature,
-        encoder_version=encoder_version,
-        simsiam=cfg.simsiam
+        encoder_variant=encoder_variant,
+        simsiam=cfg.get("simsiam", False),
+        experiment=experiment_name,
     )
 
     # Get full diagnostic
-    results = evaluator.evaluate_full_diagnostics(model, test_loader)
+    with torch.no_grad():
+        results = evaluator.evaluate_full_diagnostics(model, test_loader, is_baseline)
     
     # Baseline generation
-    if space == Space.EUCLIDEAN:
-        baseline_path = baseline_dir / f"baseline_cm_{encoder_version}_.npy"
+    if is_baseline:
+        # Get trained encoder
+        encoder_baseline = "vit" if "vit" in cfg.model.encoder.params.encoder_version else "dino"
+        baseline_path = baseline_dir / f"baseline_cm_{encoder_baseline}-{aug_type}.npy"
         evaluator.save_baseline_metrics(results, path=baseline_path)
+        logger.success(f"Saved baseline: {baseline_path}")
 
     # Prepare metadata for the CSV
     metadata = {
         "experiment_name": experiment_name,
         "model": cfg.model.name,
         "space": cfg.space.name,
-        "augmentations": Augmentation.NORMAL.value,
+        "training_mode": training_mode.value,
+        "train_augmentations": aug_type,
     }
 
     logger.success(f"Evaluation finished for: {experiment_name}")
-    logger.success(
-        f"Final Metrics: \n"
-        f"\t Head R@1: {results.get('head_recall@1', 0.0):.4f}\n"
-        f"\t Body R@1: {results.get('body_recall@1', 0.0):.4f}\n"
-        f"\t Mean ROC AUC: {results.get('mean_roc_auc', 0.0):.4f}"
-    )
+    if is_baseline:
+        logger.success(
+            f"Final Metrics: \n"
+            f"\t Body R@1: {results.get('body_recall@1', 0.0):.4f}\n"
+            f"\t Mean ROC AUC: {results.get('mean_roc_auc', 0.0):.4f}\n"
+            f"\t Mean Accuracy: {results.get('mean_accuracy', 0.0):.4f}\n"
+        )
+    else:
+        logger.success(
+            f"Final Metrics: \n"
+            f"\t Head R@1: {results.get('head_recall@1', 0.0):.4f}\n"
+            f"\t Body R@1: {results.get('body_recall@1', 0.0):.4f}\n"
+            f"\t Mean ROC AUC: {results.get('mean_roc_auc', 0.0):.4f}\n"
+            f"\t Mean Accuracy: {results.get('mean_accuracy', 0.0):.4f}\n"
+        )
+
     save_results_to_csv(results, metadata, "results/evaluation_summary.csv")
 
     # VISUALIZATION
@@ -132,9 +154,12 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
     # Plot 1: Embedding projection
     viz_path = viz_dir / "embedding_projection.png"
     
+    embeddings = results["raw"]["embs"] if is_baseline else results["raw"]["logits"]
+    labels = results["raw"]["labels"]
+
     visualizer.plot_embeddings(
-        results["raw"]["logits"], 
-        results["raw"]["labels"], 
+        embeddings, 
+        labels,
         path=str(viz_path),
     )
 
@@ -150,19 +175,19 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
     # Plot 3: Inter-Class distance
     dist_enc_path = viz_dir / "class_distances_encoder.png"
     visualizer.plot_interclass_distances(
-        embs=results["raw"]["logits"].numpy(),
-        labels=results["raw"]["labels"].numpy(),
+        embs=embeddings.cpu().numpy(),
+        labels=labels.cpu().numpy(),
         class_names=class_names,
         path=str(dist_enc_path),
     )
 
-    logger.info(f"All plots saved to: {viz_path}")
-
+    
     # Plot 4: Delta Confusion Matrix
     if space != Space.EUCLIDEAN:
+        cm_baseline_file = baseline_dir / f"baseline_cm_{encoder_variant}-{aug_type}.npy"
         try:
             visualizer.plot_delta_confusion_matrix(
-                cm_baseline=baseline_dir, 
+                cm_baseline_path=cm_baseline_file, 
                 cm_experimental=results["confusion_matrix"],
                 class_names=class_names,
                 path=str(viz_dir / "delta_geometric_gain.png"),
@@ -170,6 +195,8 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
             logger.success("Delta Confusion Matrix generated.")
         except FileNotFoundError as e:
             logger.warning(f"Could not generate Delta CM: {e}")
+    
+    logger.info(f"All plots saved to: {viz_path}")
 
 
 
@@ -229,7 +256,7 @@ if __name__ == "__main__":
     else:
         exp_folders = [
             f.name for f in results_path.iterdir() 
-            if f.is_dir() and f.name != "baselines" and not f.name.startswith(".")
+            if f.is_dir() and f.name != "baselines_cm" and not f.name.startswith(".")
         ]
 
         if not exp_folders:

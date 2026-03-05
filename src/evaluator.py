@@ -289,58 +289,86 @@ class Evaluator:
         return {"knn-top1": 100 * top1 / total, "knn-top5": 100 * top5 / total}
     
     @torch.no_grad()
-    def evaluate_full_diagnostics(self, model: nn.Module, dataloader: DataLoader) -> Dict[str, Any]:
+    def evaluate_full_diagnostics(self, model: nn.Module, dataloader: DataLoader, is_baseline: Bool = False) -> Dict[str, Any]:
         logger.info(f"Executing full diagnostic for {self.space.name}...")
 
+        
         logits, embs, labels = self._collect_results(model, dataloader)
         num_classes = len(torch.unique(labels))
         
-        # print(f"logits.shape, embs.shape = {logits.shape, embs.shape}")
-        # print(f"Logits contain NaN: {torch.isnan(logits).any()}")
-        # print(f"Logits contain Inf: {torch.isinf(logits).any()}")
-        # print(f"Logits Mean: {logits.mean().item()}, Std: {logits.std().item()}")
+        if is_baseline:
+
+            # Logits to probabilities
+            probs = torch.softmax(logits, dim=1) # logits: [Batch,Classes]
+            # Logits to hard predictions
+            preds = torch.argmax(logits, dim=1)
+
+            labels_np = labels.cpu().numpy()
+            probs_np = probs.cpu().numpy()
+            preds_np = preds.cpu().numpy()
+
+            # Compute Metrics
+            class_stats = self._compute_per_class_metrics(labels_np, preds_np)
+            global_stats = self._compute_global_metrics(labels_np, probs_np)
+
+            # Compute Recall
+            # Backbones embeddings are used for recall calculation
+            res_body = self._recall_dict(embs, labels, return_dict=True)
+            recall_body = {f"body_{k}": v for k, v in res_body.items()} 
+            recall_head = {f"head_{k}": 0.0 for k, v in res_body.items()} # Placeholder for csv file
+
+            # Compute Mann-Whitney Test
+            stat_embs = embs.cpu().numpy()             
+            statistical_tests = self._perform_mann_whitney_tests(stat_embs, labels_np)
+
+
+        else:
+            # Prepare for kNN (Move to device)
+            embs_dev = embs.to(self.device)
+            labels_dev = labels.to(self.device)
+
+            # Generate predictions via SpacekNN
+            pred_indices, knn_scores = self.knn_predict(
+                queries=embs_dev,
+                bank=embs_dev,
+                bank_labels=labels_dev,
+                classes=num_classes,
+                knn_k=20,
+                knn_t=0.1,
+                space=self.space,
+                hyp_c=self.hyp_c,
+                is_self_comparison=True # is_self_comparison=True vital for using the same set for bank/query
+            )
+
+            # Normalize scores to get valid probabilities for ROC AUC
+            knn_probs = knn_scores / (knn_scores.sum(dim=-1, keepdim=True) + 1e-8)
+            
+            # Prepare numpy arrays for sklearn metrics
+            probs_np = knn_probs.cpu().numpy()
+            preds_np = pred_indices[:, 0].cpu().numpy()
+            labels_np = labels.cpu().numpy()
+
+            # Compute Metrics
+            class_stats = self._compute_per_class_metrics(labels_np, preds_np)
+            global_stats = self._compute_global_metrics(labels_np, probs_np)
         
-        # Prepare for kNN (Move to device)
-        embs_dev = embs.to(self.device)
-        labels_dev = labels.to(self.device)
+            # Compute Recall
+            res_head = self._recall_dict(logits, labels, return_dict=True)
+            recall_head = {f"head_{k}": v for k, v in res_head.items()}
 
-        # Generate predictions via SpacekNN
-        pred_indices, knn_scores = self.knn_predict(
-            queries=embs_dev,
-            bank=embs_dev,
-            bank_labels=labels_dev,
-            classes=num_classes,
-            knn_k=20,
-            knn_t=0.1,
-            space=self.space,
-            hyp_c=self.hyp_c,
-            is_self_comparison=True # is_self_comparison=True vital because we are using the same set for bank/query
-        )
-
-        # Normalize scores to get valid probabilities for ROC AUC
-        knn_probs = knn_scores / (knn_scores.sum(dim=-1, keepdim=True) + 1e-8)
+            res_body = self._recall_dict(embs, labels, return_dict=True)
+            recall_body = {f"body_{k}": v for k, v in res_body.items()}
         
-        # Prepare numpy arrays for sklearn metrics
-        probs_np = knn_probs.cpu().numpy()
-        preds_np = pred_indices[:, 0].cpu().numpy()
-        labels_np = labels.numpy()
-
-        # Compute Metrics
-        class_stats = self._compute_per_class_metrics(labels_np, preds_np)
-        global_stats = self._compute_global_metrics(labels_np, probs_np)
-        
-        # Compute Recall
-        res_head = self._recall_dict(logits, labels, return_dict=True)
-        recall_head = {f"head_{k}": v for k, v in res_head.items()}
-
-        res_body = self._recall_dict(embs, labels, return_dict=True)
-        recall_body = {f"body_{k}": v for k, v in res_body.items()}
-
+            # Compute Mann-Whitney Test
+            stat_embs = logits.cpu().numpy()             
+            statistical_tests = self._perform_mann_whitney_tests(stat_embs, labels_np)
+       
         return {
             **recall_head, 
             **recall_body,
             **class_stats,
             **global_stats,
+            **statistical_tests,
             "raw": {"embs": embs, "labels": labels, "logits": logits}
         }
 
@@ -427,7 +455,7 @@ class Evaluator:
                     "p_value": float(p_val)
                 }
             
-        return results
+        return {"statistical_tests": results}
 
     
     def save_baseline_metrics(self, results: Dict[str, Any], path: str | Path):

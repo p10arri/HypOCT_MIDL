@@ -1,6 +1,7 @@
 import torch
 import geoopt
 import math
+import numpy as np
 
 # fix seed
 seed = 42
@@ -72,3 +73,27 @@ class HyperbolicSpace:
         max_norm = (1 - 1e-5) / math.sqrt(self.c)
         factor = torch.clamp(max_norm / norm, max=1.0)
         return x * factor
+
+    def project_hyperboloid_to_poincare(self, embs_2d: np.ndarray) -> np.ndarray:
+        """
+        Maps points from the Hyperboloid (Lorentz) model to the Poincare Ball.
+        The Hyperboloid coordinates (x_1, x_2, ..., x_n, t) satisfy:
+            sum(x_i^2) - t^2 = -1/c
+        """
+        c = self.c
+        x, y = embs_2d[:, 0], embs_2d[:, 1]
+        
+        # Calculate the height on the hyperboloid z=sqrt(1/c + x^2 + y^2)
+        z = np.sqrt(1/c + x**2 + y**2)
+        
+        # Projection formula: point = x_spatial / (1/sqrt(c) * z)
+        # This maps the hyperboloid onto the unit ball (or ball of radius 1/sqrt(c))
+        denom = (1 / np.sqrt(c)) + z
+        disk_x = x / denom
+        disk_y = y / denom
+        
+        projected = np.stack([disk_x, disk_y], axis=1)
+
+        # Final safety check: Ensure numerical precision hasn't pushed points outside the boundary
+        projected_tensor = torch.from_numpy(projected).float()
+        return self.project(projected_tensor).numpy()

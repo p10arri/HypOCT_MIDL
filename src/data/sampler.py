@@ -6,7 +6,7 @@ import math
 from typing import List, Dict, Optional, Sequence, Iterator, Any, Tuple
 from loguru import logger
 
-from src.utils.enums import EncoderVariant, NineClassesLabel, Space
+from src.utils.enums import ModelVariant, NineClassesLabel, Space
 
 def get_labels_to_indices(labels: Sequence) -> Dict[Any, np.ndarray]:
     """Maps each unique label to an array of indices for that label."""
@@ -93,7 +93,7 @@ class SamplerFactory:
     @staticmethod
     def get_sampler(cfg, dataset: Any) -> Tuple[Optional[Sampler], Optional[Sampler]]:
         """
-        Returns (sampler, batch_sampler) based on EncoderVariant and SimSiam state.
+        Returns (sampler, batch_sampler) based on ModelVariant and SimSiam state.
         """
         sampler = None
         batch_sampler = None
@@ -104,7 +104,7 @@ class SamplerFactory:
             return None, None
 
         try:
-            model_variant = EncoderVariant(cfg.model.name)
+            model_variant = ModelVariant(cfg.model.name)
         except ValueError:
             logger.error(f"Unknown model variant in config: {cfg.model.name}")
             raise
@@ -113,7 +113,7 @@ class SamplerFactory:
         seed = cfg.seed
 
         # Logic for ViT / DINO (Batch Sampler)
-        if model_variant in [EncoderVariant.VIT, EncoderVariant.DINO]:
+        if model_variant in [ModelVariant.VIT, ModelVariant.DINO]:
             logger.info(f"Assigning AllClassesKSampler for {model_variant.name}")
             
             num_classes = NineClassesLabel.num_classes()
@@ -126,8 +126,8 @@ class SamplerFactory:
                 seed=seed
             )
 
-        # Logic for MLP (Standard Sampler)
-        elif model_variant == EncoderVariant.MLP:
+        # Logic for MLP (Standard Sampler) # TODO:CURRENTLY NOT IN USE
+        elif model_variant == ModelVariant.MLP:
             logger.info("Assigning UniqueSubsetSampler for MLP")
             
             sampler = UniqueSubsetSampler(

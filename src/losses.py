@@ -5,13 +5,13 @@ from typing import Dict, Tuple, Optional
 from loguru import logger
 
 from src.utils.hyperbolic_function import HyperbolicSpace
-from src.utils.enums import TrainingMode, Space, EncoderVariant
+from src.utils.enums import TrainingMode, Space, ModelVariant
 
 
 
 def get_loss(cfg, training_mode: TrainingMode) -> nn.Module:
     space = Space(cfg.space.name)
-    model_variant = EncoderVariant(cfg.model.name)
+    model_variant = ModelVariant(cfg.model.name)
 
     if training_mode == TrainingMode.CLASSIFICATION:
         logger.info("Using CrossEntropyLoss for Classification")
