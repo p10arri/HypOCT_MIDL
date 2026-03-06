@@ -299,6 +299,18 @@ if __name__ == "__main__":
                 title="Class Accuracy Comparison"
             )
             logger.success("Global comparison plot saved to results/global_class_accuracy_comparison.png")
+
+            # Get Basline Class Accuracy comparison
+            csv_baseline_summary_path = "results/baseline_evaluation_summary.csv"
+            if not if os.path.exists(csv_baseline_summary_path):
+                comparison_viz_aux = Visualizer(space=Space.EUCLIDEAN, experiment=exp_folders) 
+                comparison_viz_aux.plot_class_accuracies(
+                    csv_path=csv_baseline_summary_path,
+                    output_path="results/baseline_class_accuracy_comparison.png",
+                    title="Class Accuracy Comparison"
+                )
+                logger.success("Baselines comparison plot saved to results/baseline_class_accuracy_comparison.png")
+
         except Exception as e:
             logger.error(f"Failed to generate global comparison plot: {e}")
 

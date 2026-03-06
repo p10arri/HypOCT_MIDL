@@ -56,6 +56,7 @@ class BaselineTransformer(nn.Module):
         for m in head:
             if isinstance(m, nn.Linear):
                 init_weights(m)
+                
         self.model = ModelConstructor(backbone, head)
 
     def _forward_features(self, x, delta_t=None):
