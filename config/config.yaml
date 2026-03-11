@@ -1,7 +1,7 @@
 defaults:
-  - space: euclidean            # options: euclidean, spherical, hyperbolic
-  - model: baseline             # options: vit, dino, baseline
-  - augmentations: normal       # options: normal, heavy
+  - space: euclidean                    # options: euclidean, spherical, hyperbolic
+  - model: baseline                     # options: vit, dino, baseline
+  - augmentations: oct_classifier       # options: oct_classifier, normal, heavy
   - optimizer: adam
   - _self_
 
@@ -16,8 +16,9 @@ seed: 42
 image_size: [224, 224]
 grad_clip: 1.0
 epochs: 
-  linear_probing: 500
-  finetuning: 500
+  linear_probing: 200
+  finetuning: 200
+  total: 200
 eval_frequency: 2
 early_stopping_patience: 10        # options: null or integer. Stop if no improvement in 'patience' evaluation epochs
 save_checkpoint_enabled: true

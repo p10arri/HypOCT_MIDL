@@ -113,9 +113,6 @@ class Trainer:
         return batch
 
     def adjust_learning_rate(self, epoch: int, max_epoch: int):        
-        if self.training_mode != TrainingMode.CLASSIFICATION:
-            return  
-
         warmup_epochs = self.cfg.optimizer.warmup_epochs
         for param_group in self.optimizer.param_groups:
             # Save initial LR if not already saved
@@ -127,7 +124,7 @@ class Trainer:
                 lr = init_lr * (epoch + 1) / warmup_epochs
             else:
                 # Cosine decay with floor
-                min_lr = init_lr * 0.01
+                min_lr = init_lr * 0.001
                 decay_ratio = 0.5 * (1.0 + math.cos(math.pi * (epoch - warmup_epochs) / (max_epoch - warmup_epochs)))
                 lr = min_lr + (init_lr - min_lr) * decay_ratio
 
@@ -405,4 +402,22 @@ class Trainer:
         self.early_stop_counter = 0 # Restart the patience
         self.train(num_epochs=total_epochs)
 
+        wandb.finish()
+
+    def simple_fit(self):
+        """Standard end-to-end classification training."""
+        logger.info(f">>> STARTING SIMPLE CLASSIFICATION TRAINING")
+        self.training_stage = "standard_classification"
+        
+        # Ensure all parameters are trainable
+        for param in self.model.parameters():
+            param.requires_grad = True
+            
+        self.optimizer = torch.optim.AdamW(
+            self.model.parameters(), 
+            lr=self.cfg.model.optimizer_params.classification.euclidean.lr, 
+            weight_decay=self.cfg.optimizer.weight_decay
+        )
+        
+        self.train(num_epochs=self.cfg.epochs.total)
         wandb.finish()

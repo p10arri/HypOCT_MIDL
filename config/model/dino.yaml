@@ -6,7 +6,7 @@ encoder:
     emb_dim: 512
     freeze: True
     clip_radius: 2.3
-    pretrained: True
+    pretrained: False
     space: ${space.name}
     encoder_variant: dino
 

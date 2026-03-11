@@ -1,0 +1,28 @@
+program: hyperparameter_optimization.py
+method: grid      # Options: grid, random, bayes
+metric:
+  name: eval/accuracy
+  goal: maximize
+
+# 'command' to ensure wandb passes arguments in Hydra format
+command:
+  - ${env}
+  - python
+  - ${program}
+  - ${args_no_hyphens}
+
+parameters:
+  experiment:
+    value: "BaselineGridSearch"
+  augmentations:
+    values: ["oct_classifier", "normal", "heavy"]
+
+  model.encoder.params.encoder_version:
+    values: ["vit_small_patch16_224.augreg_in21k", "vit_small_patch16_224.dino"]
+
+  model.optimizer_params.classification.euclidean.lr:
+    values: [1e-2, 1e-3, 1e-4]
+  optimizer.weight_decay:
+    values: [0, 1e-4, 1e-2]
+
+  

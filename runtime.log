@@ -3761,3 +3761,229 @@
 2026-03-05 20:40:23.533 | INFO     | src.trainer:evaluate:272 - Epoch 85 | Score: 0.6669 | Loss: 0.0000
 2026-03-05 20:40:24.836 | WARNING  | src.trainer:train:344 - Early stopping triggered at epoch 85
 2026-03-05 20:40:24.837 | INFO     | src.trainer:train:348 - Training completed
+2026-03-11 20:37:21.666 | INFO     | src.trainer:seed_all:31 - Set random seed to 42
+2026-03-11 20:37:21.666 | INFO     | __main__:main:24 - Starting LinearProbing-FineTuning Experiment: BaselineViTOCTAug
+2026-03-11 20:37:21.667 | INFO     | __main__:main:40 - Config: CLASSIFICATION | Space: euclidean | Model: baseline
+2026-03-11 20:37:21.877 | INFO     | src.data.sampler:get_sampler:103 - Using standard PyTorch random sampling.
+2026-03-11 20:37:22.243 | INFO     | src.losses:get_loss:16 - Using CrossEntropyLoss for Classification
+2026-03-11 20:37:22.245 | INFO     | src.trainer:seed_all:31 - Set random seed to 42
+2026-03-11 20:37:30.607 | INFO     | src.trainer:__init__:83 - Trainer initialized for CLASSIFICATION-EUCLIDEAN-VIT
+2026-03-11 20:37:30.608 | INFO     | src.trainer:fit:375 - >>> STARTING PHASE 1: LINEAR PROBING
+2026-03-11 20:37:30.609 | INFO     | src.trainer:toggle_backbone_freeze:356 - Backbone is FROZEN. Only Head is training.
+2026-03-11 20:37:30.610 | INFO     | src.trainer:toggle_backbone_freeze:365 - Actual Trainable Params: 4
+2026-03-11 20:37:30.610 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.0.weight
+2026-03-11 20:37:30.611 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.0.bias
+2026-03-11 20:37:30.611 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.3.weight
+2026-03-11 20:37:30.611 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.3.bias
+2026-03-11 20:37:30.612 | INFO     | src.trainer:train:279 - Training stage: linear_probing for a remaining of 200 epochs
+2026-03-11 20:37:30.614 | INFO     | src.trainer:train:292 - Starting fresh training (ignoring previous checkpoints)
+2026-03-11 20:44:06.881 | INFO     | src.trainer:seed_all:31 - Set random seed to 42
+2026-03-11 20:44:06.882 | INFO     | __main__:main:24 - Starting LinearProbing-FineTuning Experiment: BaselineViTOCTAug
+2026-03-11 20:44:06.882 | INFO     | __main__:main:40 - Config: CLASSIFICATION | Space: euclidean | Model: baseline
+2026-03-11 20:44:06.908 | INFO     | src.data.sampler:get_sampler:103 - Using standard PyTorch random sampling.
+2026-03-11 20:44:07.372 | INFO     | src.losses:get_loss:16 - Using CrossEntropyLoss for Classification
+2026-03-11 20:44:07.375 | INFO     | src.trainer:seed_all:31 - Set random seed to 42
+2026-03-11 20:44:13.238 | INFO     | src.trainer:__init__:83 - Trainer initialized for CLASSIFICATION-EUCLIDEAN-VIT
+2026-03-11 20:44:13.239 | INFO     | src.trainer:fit:375 - >>> STARTING PHASE 1: LINEAR PROBING
+2026-03-11 20:44:13.240 | INFO     | src.trainer:toggle_backbone_freeze:356 - Backbone is FROZEN. Only Head is training.
+2026-03-11 20:44:13.240 | INFO     | src.trainer:toggle_backbone_freeze:365 - Actual Trainable Params: 4
+2026-03-11 20:44:13.240 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.0.weight
+2026-03-11 20:44:13.241 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.0.bias
+2026-03-11 20:44:13.241 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.3.weight
+2026-03-11 20:44:13.241 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.3.bias
+2026-03-11 20:44:13.242 | INFO     | src.trainer:train:279 - Training stage: linear_probing for a remaining of 200 epochs
+2026-03-11 20:44:13.243 | INFO     | src.trainer:train:292 - Starting fresh training (ignoring previous checkpoints)
+2026-03-11 20:49:50.894 | INFO     | src.trainer:seed_all:31 - Set random seed to 42
+2026-03-11 20:49:50.894 | INFO     | __main__:main:24 - Starting LinearProbing-FineTuning Experiment: BaselineViTOCTAug
+2026-03-11 20:49:50.894 | INFO     | __main__:main:40 - Config: CLASSIFICATION | Space: euclidean | Model: baseline
+2026-03-11 20:49:50.915 | INFO     | src.data.sampler:get_sampler:103 - Using standard PyTorch random sampling.
+2026-03-11 20:49:52.288 | INFO     | src.losses:get_loss:16 - Using CrossEntropyLoss for Classification
+2026-03-11 20:49:52.290 | INFO     | src.trainer:seed_all:31 - Set random seed to 42
+2026-03-11 20:49:58.560 | INFO     | src.trainer:__init__:83 - Trainer initialized for CLASSIFICATION-EUCLIDEAN-VIT
+2026-03-11 20:49:58.564 | INFO     | src.trainer:fit:375 - >>> STARTING PHASE 1: LINEAR PROBING
+2026-03-11 20:49:58.566 | INFO     | src.trainer:toggle_backbone_freeze:356 - Backbone is FROZEN. Only Head is training.
+2026-03-11 20:49:58.567 | INFO     | src.trainer:toggle_backbone_freeze:365 - Actual Trainable Params: 4
+2026-03-11 20:49:58.568 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.0.weight
+2026-03-11 20:49:58.568 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.0.bias
+2026-03-11 20:49:58.569 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.3.weight
+2026-03-11 20:49:58.569 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.3.bias
+2026-03-11 20:49:58.571 | INFO     | src.trainer:train:279 - Training stage: linear_probing for a remaining of 200 epochs
+2026-03-11 20:49:58.574 | INFO     | src.trainer:train:292 - Starting fresh training (ignoring previous checkpoints)
+2026-03-11 20:50:18.915 | INFO     | src.trainer:evaluate:269 - Epoch 1 | Score: 0.0931 | Loss: 2.2155
+2026-03-11 20:50:18.918 | INFO     | src.trainer:save_checkpoint:144 - New best model found! Score: 0.0931
+2026-03-11 20:50:29.888 | INFO     | src.trainer:evaluate:269 - Epoch 3 | Score: 0.0579 | Loss: 2.2487
+2026-03-11 20:50:40.940 | INFO     | src.trainer:evaluate:269 - Epoch 5 | Score: 0.0579 | Loss: 2.2898
+2026-03-11 20:50:51.811 | INFO     | src.trainer:evaluate:269 - Epoch 7 | Score: 0.0579 | Loss: 2.3848
+2026-03-11 20:51:03.038 | INFO     | src.trainer:evaluate:269 - Epoch 9 | Score: 0.0579 | Loss: 2.5186
+2026-03-11 20:51:13.385 | INFO     | src.trainer:evaluate:269 - Epoch 11 | Score: 0.0579 | Loss: 2.6269
+2026-03-11 20:51:24.014 | INFO     | src.trainer:evaluate:269 - Epoch 13 | Score: 0.0579 | Loss: 2.6860
+2026-03-11 20:51:34.145 | INFO     | src.trainer:evaluate:269 - Epoch 15 | Score: 0.0520 | Loss: 2.8242
+2026-03-11 20:51:45.280 | INFO     | src.trainer:evaluate:269 - Epoch 17 | Score: 0.0579 | Loss: 2.8999
+2026-03-11 20:51:56.096 | INFO     | src.trainer:evaluate:269 - Epoch 19 | Score: 0.0579 | Loss: 2.9984
+2026-03-11 20:52:06.822 | INFO     | src.trainer:evaluate:269 - Epoch 21 | Score: 0.0579 | Loss: 3.0683
+2026-03-11 20:52:07.930 | WARNING  | src.trainer:train:341 - Early stopping triggered at epoch 21
+2026-03-11 20:52:07.932 | INFO     | src.trainer:train:345 - Training completed
+2026-03-11 20:52:07.933 | INFO     | src.trainer:fit:387 - >>> STARTING PHASE 2: FINE-TUNING
+2026-03-11 20:52:07.936 | INFO     | src.trainer:toggle_backbone_freeze:361 - Backbone is UNFROZEN.
+2026-03-11 20:52:07.937 | INFO     | src.trainer:toggle_backbone_freeze:365 - Actual Trainable Params: 154
+2026-03-11 20:52:07.937 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.cls_token
+2026-03-11 20:52:07.938 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.pos_embed
+2026-03-11 20:52:07.938 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.patch_embed.proj.weight
+2026-03-11 20:52:07.939 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.patch_embed.proj.bias
+2026-03-11 20:52:07.939 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.norm1.weight
+2026-03-11 20:52:07.940 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.norm1.bias
+2026-03-11 20:52:07.940 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.attn.qkv.weight
+2026-03-11 20:52:07.940 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.attn.qkv.bias
+2026-03-11 20:52:07.941 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.attn.proj.weight
+2026-03-11 20:52:07.941 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.attn.proj.bias
+2026-03-11 20:52:07.942 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.norm2.weight
+2026-03-11 20:52:07.942 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.norm2.bias
+2026-03-11 20:52:07.942 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.mlp.fc1.weight
+2026-03-11 20:52:07.943 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.mlp.fc1.bias
+2026-03-11 20:52:07.943 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.mlp.fc2.weight
+2026-03-11 20:52:07.944 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.0.mlp.fc2.bias
+2026-03-11 20:52:07.944 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.norm1.weight
+2026-03-11 20:52:07.946 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.norm1.bias
+2026-03-11 20:52:07.947 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.attn.qkv.weight
+2026-03-11 20:52:07.947 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.attn.qkv.bias
+2026-03-11 20:52:07.948 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.attn.proj.weight
+2026-03-11 20:52:07.948 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.attn.proj.bias
+2026-03-11 20:52:07.949 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.norm2.weight
+2026-03-11 20:52:07.949 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.norm2.bias
+2026-03-11 20:52:07.950 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.mlp.fc1.weight
+2026-03-11 20:52:07.950 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.mlp.fc1.bias
+2026-03-11 20:52:07.950 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.mlp.fc2.weight
+2026-03-11 20:52:07.951 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.1.mlp.fc2.bias
+2026-03-11 20:52:07.951 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.norm1.weight
+2026-03-11 20:52:07.952 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.norm1.bias
+2026-03-11 20:52:07.952 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.attn.qkv.weight
+2026-03-11 20:52:07.952 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.attn.qkv.bias
+2026-03-11 20:52:07.953 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.attn.proj.weight
+2026-03-11 20:52:07.953 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.attn.proj.bias
+2026-03-11 20:52:07.954 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.norm2.weight
+2026-03-11 20:52:07.954 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.norm2.bias
+2026-03-11 20:52:07.954 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.mlp.fc1.weight
+2026-03-11 20:52:07.955 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.mlp.fc1.bias
+2026-03-11 20:52:07.957 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.mlp.fc2.weight
+2026-03-11 20:52:07.957 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.2.mlp.fc2.bias
+2026-03-11 20:52:07.958 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.norm1.weight
+2026-03-11 20:52:07.958 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.norm1.bias
+2026-03-11 20:52:07.959 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.attn.qkv.weight
+2026-03-11 20:52:07.959 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.attn.qkv.bias
+2026-03-11 20:52:07.959 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.attn.proj.weight
+2026-03-11 20:52:07.960 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.attn.proj.bias
+2026-03-11 20:52:07.960 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.norm2.weight
+2026-03-11 20:52:07.961 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.norm2.bias
+2026-03-11 20:52:07.961 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.mlp.fc1.weight
+2026-03-11 20:52:07.962 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.mlp.fc1.bias
+2026-03-11 20:52:07.962 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.mlp.fc2.weight
+2026-03-11 20:52:07.962 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.3.mlp.fc2.bias
+2026-03-11 20:52:07.963 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.norm1.weight
+2026-03-11 20:52:07.963 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.norm1.bias
+2026-03-11 20:52:07.964 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.attn.qkv.weight
+2026-03-11 20:52:07.964 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.attn.qkv.bias
+2026-03-11 20:52:07.964 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.attn.proj.weight
+2026-03-11 20:52:07.965 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.attn.proj.bias
+2026-03-11 20:52:07.965 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.norm2.weight
+2026-03-11 20:52:07.965 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.norm2.bias
+2026-03-11 20:52:07.966 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.mlp.fc1.weight
+2026-03-11 20:52:07.966 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.mlp.fc1.bias
+2026-03-11 20:52:07.967 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.mlp.fc2.weight
+2026-03-11 20:52:07.967 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.4.mlp.fc2.bias
+2026-03-11 20:52:07.967 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.norm1.weight
+2026-03-11 20:52:07.968 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.norm1.bias
+2026-03-11 20:52:07.968 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.attn.qkv.weight
+2026-03-11 20:52:07.969 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.attn.qkv.bias
+2026-03-11 20:52:07.969 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.attn.proj.weight
+2026-03-11 20:52:07.969 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.attn.proj.bias
+2026-03-11 20:52:07.970 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.norm2.weight
+2026-03-11 20:52:07.970 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.norm2.bias
+2026-03-11 20:52:07.971 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.mlp.fc1.weight
+2026-03-11 20:52:07.971 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.mlp.fc1.bias
+2026-03-11 20:52:07.971 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.mlp.fc2.weight
+2026-03-11 20:52:07.972 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.5.mlp.fc2.bias
+2026-03-11 20:52:07.972 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.norm1.weight
+2026-03-11 20:52:07.973 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.norm1.bias
+2026-03-11 20:52:07.973 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.attn.qkv.weight
+2026-03-11 20:52:07.973 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.attn.qkv.bias
+2026-03-11 20:52:07.974 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.attn.proj.weight
+2026-03-11 20:52:07.974 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.attn.proj.bias
+2026-03-11 20:52:07.974 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.norm2.weight
+2026-03-11 20:52:07.977 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.norm2.bias
+2026-03-11 20:52:07.977 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.mlp.fc1.weight
+2026-03-11 20:52:07.978 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.mlp.fc1.bias
+2026-03-11 20:52:07.978 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.mlp.fc2.weight
+2026-03-11 20:52:07.978 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.6.mlp.fc2.bias
+2026-03-11 20:52:07.979 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.norm1.weight
+2026-03-11 20:52:07.979 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.norm1.bias
+2026-03-11 20:52:07.980 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.attn.qkv.weight
+2026-03-11 20:52:07.980 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.attn.qkv.bias
+2026-03-11 20:52:07.980 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.attn.proj.weight
+2026-03-11 20:52:07.981 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.attn.proj.bias
+2026-03-11 20:52:07.981 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.norm2.weight
+2026-03-11 20:52:07.982 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.norm2.bias
+2026-03-11 20:52:07.982 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.mlp.fc1.weight
+2026-03-11 20:52:07.982 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.mlp.fc1.bias
+2026-03-11 20:52:07.983 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.mlp.fc2.weight
+2026-03-11 20:52:07.983 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.7.mlp.fc2.bias
+2026-03-11 20:52:07.984 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.norm1.weight
+2026-03-11 20:52:07.984 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.norm1.bias
+2026-03-11 20:52:07.984 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.attn.qkv.weight
+2026-03-11 20:52:07.985 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.attn.qkv.bias
+2026-03-11 20:52:07.985 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.attn.proj.weight
+2026-03-11 20:52:07.985 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.attn.proj.bias
+2026-03-11 20:52:07.986 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.norm2.weight
+2026-03-11 20:52:07.986 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.norm2.bias
+2026-03-11 20:52:07.986 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.mlp.fc1.weight
+2026-03-11 20:52:07.987 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.mlp.fc1.bias
+2026-03-11 20:52:07.987 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.mlp.fc2.weight
+2026-03-11 20:52:07.988 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.8.mlp.fc2.bias
+2026-03-11 20:52:07.988 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.norm1.weight
+2026-03-11 20:52:07.988 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.norm1.bias
+2026-03-11 20:52:07.989 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.attn.qkv.weight
+2026-03-11 20:52:07.989 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.attn.qkv.bias
+2026-03-11 20:52:07.990 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.attn.proj.weight
+2026-03-11 20:52:07.990 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.attn.proj.bias
+2026-03-11 20:52:07.990 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.norm2.weight
+2026-03-11 20:52:07.991 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.norm2.bias
+2026-03-11 20:52:07.991 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.mlp.fc1.weight
+2026-03-11 20:52:07.992 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.mlp.fc1.bias
+2026-03-11 20:52:07.992 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.mlp.fc2.weight
+2026-03-11 20:52:07.993 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.9.mlp.fc2.bias
+2026-03-11 20:52:07.993 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.norm1.weight
+2026-03-11 20:52:07.993 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.norm1.bias
+2026-03-11 20:52:07.994 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.attn.qkv.weight
+2026-03-11 20:52:07.994 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.attn.qkv.bias
+2026-03-11 20:52:07.995 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.attn.proj.weight
+2026-03-11 20:52:07.995 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.attn.proj.bias
+2026-03-11 20:52:07.995 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.norm2.weight
+2026-03-11 20:52:07.996 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.norm2.bias
+2026-03-11 20:52:07.996 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.mlp.fc1.weight
+2026-03-11 20:52:07.997 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.mlp.fc1.bias
+2026-03-11 20:52:07.997 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.mlp.fc2.weight
+2026-03-11 20:52:07.997 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.10.mlp.fc2.bias
+2026-03-11 20:52:07.998 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.norm1.weight
+2026-03-11 20:52:07.998 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.norm1.bias
+2026-03-11 20:52:07.999 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.attn.qkv.weight
+2026-03-11 20:52:07.999 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.attn.qkv.bias
+2026-03-11 20:52:07.999 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.attn.proj.weight
+2026-03-11 20:52:07.999 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.attn.proj.bias
+2026-03-11 20:52:08.000 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.norm2.weight
+2026-03-11 20:52:08.000 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.norm2.bias
+2026-03-11 20:52:08.001 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.mlp.fc1.weight
+2026-03-11 20:52:08.001 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.mlp.fc1.bias
+2026-03-11 20:52:08.001 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.mlp.fc2.weight
+2026-03-11 20:52:08.002 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.blocks.11.mlp.fc2.bias
+2026-03-11 20:52:08.002 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.norm.weight
+2026-03-11 20:52:08.003 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.backbone.norm.bias
+2026-03-11 20:52:08.003 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.0.weight
+2026-03-11 20:52:08.003 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.0.bias
+2026-03-11 20:52:08.004 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.3.weight
+2026-03-11 20:52:08.004 | DEBUG    | src.trainer:toggle_backbone_freeze:367 - Training: model.head.3.bias
+2026-03-11 20:52:08.007 | INFO     | src.trainer:train:279 - Training stage: finetuning for a remaining of 379 epochs
+2026-03-11 20:52:08.008 | INFO     | src.trainer:train:292 - Starting fresh training (ignoring previous checkpoints)
+2026-03-11 20:52:19.106 | INFO     | src.trainer:evaluate:269 - Epoch 21 | Score: 0.0579 | Loss: 5.0254
+2026-03-11 20:52:38.319 | INFO     | src.trainer:evaluate:269 - Epoch 23 | Score: 0.0310 | Loss: 3.6556
+2026-03-11 20:52:58.521 | INFO     | src.trainer:evaluate:269 - Epoch 25 | Score: 0.0277 | Loss: 6.5519
+2026-03-11 20:53:18.012 | INFO     | src.trainer:evaluate:269 - Epoch 27 | Score: 0.0277 | Loss: 7.2802
+2026-03-11 20:53:37.270 | INFO     | src.trainer:evaluate:269 - Epoch 29 | Score: 0.0277 | Loss: 7.5404

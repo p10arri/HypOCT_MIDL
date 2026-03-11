@@ -1,7 +1,4 @@
 # Normal training augmentation
 name: "normal"
 _transform_class_: "NormalTrainTrasform"
-
-# Generate two views if SimSiam is enabled
-two_views: ${hydra:overrides.simsiam} 
 transform_size: ${hydra:data.image_size}

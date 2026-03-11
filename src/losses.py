@@ -8,7 +8,6 @@ from src.utils.hyperbolic_function import HyperbolicSpace
 from src.utils.enums import TrainingMode, Space, ModelVariant
 
 
-
 def get_loss(cfg, training_mode: TrainingMode) -> nn.Module:
     space = Space(cfg.space.name)
     model_variant = ModelVariant(cfg.model.name)
@@ -67,12 +66,29 @@ class PairwiseCELoss(nn.Module):
         logits = logits - logits.max(1, keepdim=True)[0].detach()
         loss = F.cross_entropy(logits, target)
         
-        stats = {
-            "logits/min": logits01.min().item(),
-            "logits/mean": logits01.mean().item(),
-            "logits/max": logits01.max().item(),
-            "logits/acc": (logits01.argmax(-1) == target).float().mean().item(),
-        }
+        # stats = {
+        #     "logits/min": logits01.min().item(),
+        #     "logits/mean": logits01.mean().item(),
+        #     "logits/max": logits01.max().item(),
+        #     "logits/acc": (logits01.argmax(-1) == target).float().mean().item(),
+        # }
+        with torch.no_grad():
+            # Full logits accuracy (matches the CrossEntropy objective)
+            full_preds = logits.argmax(dim=1)
+            acc = (full_preds == target).float().mean().item()
+            
+            # Positive pairs vs Negative pairs separation
+            # logits01 diagonal= the positive pairs
+            pos_sim = torch.diag(logits01) 
+            
+            stats = {
+                "logits/min": logits01.min().item(),
+                "logits/max": logits01.max().item(),
+                "logits/acc": acc,
+                "sim/pos_mean": pos_sim.mean().item(), # if value too high and logits/acc low -> COLLAPSE
+                "sim/diff": (pos_sim.mean() - logits01.mean()).item(), # Contrastive Gap. Low -> model fails to distinguish the augmented view
+            }
+        
         return loss, stats
 
 

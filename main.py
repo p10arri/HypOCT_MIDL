@@ -39,21 +39,18 @@ def main(cfg: DictConfig):
     
     logger.info(f"Config: {training_mode.name} | Space: {space.value} | Model: {model_variant.value}")
 
-    # use two augmentations for PairwiseCELoss
-    two_views = True if training_mode in [TrainingMode.SIMSIAM, TrainingMode.CONTRASTIVE] else False
-    train_aug, test_aug = get_augmentations(
+    train_aug = get_augmentations(
         aug_mode=aug_mode.value, 
         transform_size=cfg.data.image_size,
-        two_views=two_views
+        training_mode= training_mode
     )
 
     loader = NineClassesDatasetLoader(
         batch_size=cfg.data.batch_size,
         num_workers=cfg.data.num_workers,
         pin_memory=cfg.data.pin_memory,
-        train_transform=train_aug, 
-        test_transform=test_aug
-    )
+        train_transform=train_aug
+        )
     
     train_ds, val_ds, test_ds = loader.build_datasets()
     sampler, batch_sampler = SamplerFactory.get_sampler(cfg, train_ds)

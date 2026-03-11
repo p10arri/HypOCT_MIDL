@@ -74,6 +74,7 @@ class NineClassesLabel(Enum):
 class Augmentation(Enum):
     NORMAL = "normal"
     HEAVY = "heavy"
+    OCT_CLASSIFIER = "oct_classifier"
 
 class OptimizerType(Enum):
     ADAM = "adam"

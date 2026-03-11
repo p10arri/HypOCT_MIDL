@@ -65,19 +65,11 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
 
 
 
-    # Test augmentations and Dataloaders
-    _, test_aug = get_augmentations(
-        aug_mode=Augmentation.NORMAL.value, 
-        transform_size=cfg.data.image_size,
-        two_views=False 
-    )
-
+    # Test Dataloader
     loader = NineClassesDatasetLoader(
         batch_size=cfg.data.batch_size,
         num_workers=cfg.data.num_workers,
         pin_memory=cfg.data.pin_memory,
-        train_transform=test_aug, 
-        test_transform=test_aug
     )
     
     _, _, test_loader = loader.build_dataloaders()

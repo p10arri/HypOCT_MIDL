@@ -29,7 +29,7 @@ class Transformer(nn.Module):
         self.hyp_c = hyp_c
         self.clip_radius = clip_radius
 
-        backbone = timm.create_model(encoder_version, pretrained=pretrained)
+        backbone = timm.create_model(encoder_version, pretrained=pretrained, in_chans=1)
         
         # use encoder as a feature extractor
         remove_original_heads(backbone)
