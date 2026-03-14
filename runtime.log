@@ -4896,3 +4896,102 @@
 2026-03-14 19:55:44.581 | INFO     | src.trainer:evaluate:269 - Epoch 117 | Score: 0.4664 | Loss: 2.6327
 2026-03-14 19:56:06.969 | INFO     | src.trainer:evaluate:269 - Epoch 119 | Score: 0.5067 | Loss: 2.3449
 2026-03-14 19:56:28.756 | INFO     | src.trainer:evaluate:269 - Epoch 121 | Score: 0.5000 | Loss: 2.1119
+2026-03-14 19:56:51.122 | INFO     | src.trainer:evaluate:269 - Epoch 123 | Score: 0.5092 | Loss: 2.1900
+2026-03-14 19:56:51.124 | INFO     | src.trainer:save_checkpoint:144 - New best model found! Score: 0.5092
+2026-03-14 19:57:14.826 | INFO     | src.trainer:evaluate:269 - Epoch 125 | Score: 0.5050 | Loss: 1.9432
+2026-03-14 19:57:36.552 | INFO     | src.trainer:evaluate:269 - Epoch 127 | Score: 0.4983 | Loss: 2.2688
+2026-03-14 19:57:59.272 | INFO     | src.trainer:evaluate:269 - Epoch 129 | Score: 0.4883 | Loss: 2.4834
+2026-03-14 19:58:21.133 | INFO     | src.trainer:evaluate:269 - Epoch 131 | Score: 0.4966 | Loss: 2.4377
+2026-03-14 19:58:44.175 | INFO     | src.trainer:evaluate:269 - Epoch 133 | Score: 0.5017 | Loss: 2.3325
+2026-03-14 19:59:07.198 | INFO     | src.trainer:evaluate:269 - Epoch 135 | Score: 0.4992 | Loss: 2.6040
+2026-03-14 19:59:28.944 | INFO     | src.trainer:evaluate:269 - Epoch 137 | Score: 0.4782 | Loss: 2.3562
+2026-03-14 19:59:52.059 | INFO     | src.trainer:evaluate:269 - Epoch 139 | Score: 0.5159 | Loss: 2.4752
+2026-03-14 19:59:52.063 | INFO     | src.trainer:save_checkpoint:144 - New best model found! Score: 0.5159
+2026-03-14 20:00:14.996 | INFO     | src.trainer:evaluate:269 - Epoch 141 | Score: 0.5109 | Loss: 2.3130
+2026-03-14 20:00:37.076 | INFO     | src.trainer:evaluate:269 - Epoch 143 | Score: 0.5252 | Loss: 2.3852
+2026-03-14 20:00:37.077 | INFO     | src.trainer:save_checkpoint:144 - New best model found! Score: 0.5252
+2026-03-14 20:01:00.322 | INFO     | src.trainer:evaluate:269 - Epoch 145 | Score: 0.4899 | Loss: 2.6218
+2026-03-14 20:01:23.147 | INFO     | src.trainer:evaluate:269 - Epoch 147 | Score: 0.4983 | Loss: 2.3913
+2026-03-14 20:01:44.912 | INFO     | src.trainer:evaluate:269 - Epoch 149 | Score: 0.5260 | Loss: 2.3790
+2026-03-14 20:01:44.914 | INFO     | src.trainer:save_checkpoint:144 - New best model found! Score: 0.5260
+2026-03-14 20:02:08.566 | INFO     | src.trainer:evaluate:269 - Epoch 151 | Score: 0.4975 | Loss: 2.5277
+2026-03-14 20:02:31.445 | INFO     | src.trainer:evaluate:269 - Epoch 153 | Score: 0.4933 | Loss: 2.5564
+2026-03-14 20:02:53.110 | INFO     | src.trainer:evaluate:269 - Epoch 155 | Score: 0.4883 | Loss: 2.8062
+2026-03-14 20:03:15.942 | INFO     | src.trainer:evaluate:269 - Epoch 157 | Score: 0.4975 | Loss: 2.9056
+2026-03-14 20:03:38.361 | INFO     | src.trainer:evaluate:269 - Epoch 159 | Score: 0.5151 | Loss: 2.5176
+2026-03-14 20:04:00.345 | INFO     | src.trainer:evaluate:269 - Epoch 161 | Score: 0.5210 | Loss: 2.3127
+2026-03-14 20:04:22.918 | INFO     | src.trainer:evaluate:269 - Epoch 163 | Score: 0.5067 | Loss: 2.6396
+2026-03-14 20:04:45.998 | INFO     | src.trainer:evaluate:269 - Epoch 165 | Score: 0.5201 | Loss: 2.8403
+2026-03-14 20:05:08.557 | INFO     | src.trainer:evaluate:269 - Epoch 167 | Score: 0.5235 | Loss: 2.4269
+2026-03-14 20:05:32.294 | INFO     | src.trainer:evaluate:269 - Epoch 169 | Score: 0.5117 | Loss: 2.6678
+2026-03-14 20:05:55.319 | INFO     | src.trainer:evaluate:269 - Epoch 171 | Score: 0.5285 | Loss: 2.5298
+2026-03-14 20:05:55.321 | INFO     | src.trainer:save_checkpoint:144 - New best model found! Score: 0.5285
+2026-03-14 20:06:18.062 | INFO     | src.trainer:evaluate:269 - Epoch 173 | Score: 0.5218 | Loss: 2.5168
+2026-03-14 20:06:39.761 | INFO     | src.trainer:evaluate:269 - Epoch 175 | Score: 0.4966 | Loss: 2.6858
+2026-03-14 20:07:02.471 | INFO     | src.trainer:evaluate:269 - Epoch 177 | Score: 0.5277 | Loss: 2.5768
+2026-03-14 20:07:24.892 | INFO     | src.trainer:evaluate:269 - Epoch 179 | Score: 0.5092 | Loss: 2.5698
+2026-03-14 20:07:46.852 | INFO     | src.trainer:evaluate:269 - Epoch 181 | Score: 0.5109 | Loss: 2.6192
+2026-03-14 20:08:10.040 | INFO     | src.trainer:evaluate:269 - Epoch 183 | Score: 0.5201 | Loss: 2.5455
+2026-03-14 20:08:32.679 | INFO     | src.trainer:evaluate:269 - Epoch 185 | Score: 0.5159 | Loss: 2.8200
+2026-03-14 20:08:56.117 | INFO     | src.trainer:evaluate:269 - Epoch 187 | Score: 0.5042 | Loss: 2.9427
+2026-03-14 20:09:18.211 | INFO     | src.trainer:evaluate:269 - Epoch 189 | Score: 0.5117 | Loss: 2.7902
+2026-03-14 20:09:41.416 | INFO     | src.trainer:evaluate:269 - Epoch 191 | Score: 0.5101 | Loss: 2.5660
+2026-03-14 20:10:04.173 | INFO     | src.trainer:evaluate:269 - Epoch 193 | Score: 0.5050 | Loss: 2.9128
+2026-03-14 20:10:26.290 | INFO     | src.trainer:evaluate:269 - Epoch 195 | Score: 0.5193 | Loss: 2.6049
+2026-03-14 20:10:49.120 | INFO     | src.trainer:evaluate:269 - Epoch 197 | Score: 0.5277 | Loss: 2.4225
+2026-03-14 20:11:10.967 | INFO     | src.trainer:evaluate:269 - Epoch 199 | Score: 0.5352 | Loss: 2.4730
+2026-03-14 20:11:10.970 | INFO     | src.trainer:save_checkpoint:144 - New best model found! Score: 0.5352
+2026-03-14 20:11:34.564 | INFO     | src.trainer:evaluate:269 - Epoch 201 | Score: 0.5327 | Loss: 2.5534
+2026-03-14 20:11:56.874 | INFO     | src.trainer:evaluate:269 - Epoch 203 | Score: 0.5243 | Loss: 2.7503
+2026-03-14 20:12:18.801 | INFO     | src.trainer:evaluate:269 - Epoch 205 | Score: 0.5352 | Loss: 2.8215
+2026-03-14 20:12:41.641 | INFO     | src.trainer:evaluate:269 - Epoch 207 | Score: 0.5185 | Loss: 2.8012
+2026-03-14 20:13:03.481 | INFO     | src.trainer:evaluate:269 - Epoch 209 | Score: 0.5151 | Loss: 2.8904
+2026-03-14 20:13:26.632 | INFO     | src.trainer:evaluate:269 - Epoch 211 | Score: 0.5168 | Loss: 2.8116
+2026-03-14 20:13:49.599 | INFO     | src.trainer:evaluate:269 - Epoch 213 | Score: 0.5143 | Loss: 2.7350
+2026-03-14 20:14:12.088 | INFO     | src.trainer:evaluate:269 - Epoch 215 | Score: 0.5285 | Loss: 2.8531
+2026-03-14 20:14:33.943 | INFO     | src.trainer:evaluate:269 - Epoch 217 | Score: 0.5176 | Loss: 2.9541
+2026-03-14 20:14:56.148 | INFO     | src.trainer:evaluate:269 - Epoch 219 | Score: 0.5369 | Loss: 2.7862
+2026-03-14 20:14:56.150 | INFO     | src.trainer:save_checkpoint:144 - New best model found! Score: 0.5369
+2026-03-14 20:15:20.277 | INFO     | src.trainer:evaluate:269 - Epoch 221 | Score: 0.5327 | Loss: 2.8659
+2026-03-14 20:15:42.444 | INFO     | src.trainer:evaluate:269 - Epoch 223 | Score: 0.5260 | Loss: 2.8714
+2026-03-14 20:16:05.729 | INFO     | src.trainer:evaluate:269 - Epoch 225 | Score: 0.5336 | Loss: 2.9197
+2026-03-14 20:16:28.757 | INFO     | src.trainer:evaluate:269 - Epoch 227 | Score: 0.5201 | Loss: 2.8625
+2026-03-14 20:16:50.449 | INFO     | src.trainer:evaluate:269 - Epoch 229 | Score: 0.5076 | Loss: 3.0427
+2026-03-14 20:17:13.228 | INFO     | src.trainer:evaluate:269 - Epoch 231 | Score: 0.5168 | Loss: 3.0473
+2026-03-14 20:17:35.242 | INFO     | src.trainer:evaluate:269 - Epoch 233 | Score: 0.5361 | Loss: 2.8299
+2026-03-14 20:17:57.366 | INFO     | src.trainer:evaluate:269 - Epoch 235 | Score: 0.5159 | Loss: 3.0629
+2026-03-14 20:18:20.148 | INFO     | src.trainer:evaluate:269 - Epoch 237 | Score: 0.5235 | Loss: 2.8943
+2026-03-14 20:18:42.380 | INFO     | src.trainer:evaluate:269 - Epoch 239 | Score: 0.5268 | Loss: 2.9048
+2026-03-14 20:19:04.408 | INFO     | src.trainer:evaluate:269 - Epoch 241 | Score: 0.5268 | Loss: 2.9478
+2026-03-14 20:19:26.872 | INFO     | src.trainer:evaluate:269 - Epoch 243 | Score: 0.5243 | Loss: 2.9499
+2026-03-14 20:19:48.803 | INFO     | src.trainer:evaluate:269 - Epoch 245 | Score: 0.5243 | Loss: 2.9944
+2026-03-14 20:20:11.327 | INFO     | src.trainer:evaluate:269 - Epoch 247 | Score: 0.5352 | Loss: 2.8996
+2026-03-14 20:20:33.350 | INFO     | src.trainer:evaluate:269 - Epoch 249 | Score: 0.5268 | Loss: 2.9657
+2026-03-14 20:20:55.573 | INFO     | src.trainer:evaluate:269 - Epoch 251 | Score: 0.5260 | Loss: 2.9196
+2026-03-14 20:21:17.573 | INFO     | src.trainer:evaluate:269 - Epoch 253 | Score: 0.5319 | Loss: 2.9410
+2026-03-14 20:21:40.381 | INFO     | src.trainer:evaluate:269 - Epoch 255 | Score: 0.5159 | Loss: 3.0196
+2026-03-14 20:22:02.591 | INFO     | src.trainer:evaluate:269 - Epoch 257 | Score: 0.5168 | Loss: 3.0177
+2026-03-14 20:22:24.413 | INFO     | src.trainer:evaluate:269 - Epoch 259 | Score: 0.5193 | Loss: 3.0082
+2026-03-14 20:22:47.020 | INFO     | src.trainer:evaluate:269 - Epoch 261 | Score: 0.5227 | Loss: 3.0087
+2026-03-14 20:23:09.086 | INFO     | src.trainer:evaluate:269 - Epoch 263 | Score: 0.5277 | Loss: 2.9539
+2026-03-14 20:23:31.843 | INFO     | src.trainer:evaluate:269 - Epoch 265 | Score: 0.5243 | Loss: 2.9731
+2026-03-14 20:23:53.934 | INFO     | src.trainer:evaluate:269 - Epoch 267 | Score: 0.5252 | Loss: 3.0462
+2026-03-14 20:24:15.643 | INFO     | src.trainer:evaluate:269 - Epoch 269 | Score: 0.5310 | Loss: 3.0008
+2026-03-14 20:24:38.531 | INFO     | src.trainer:evaluate:269 - Epoch 271 | Score: 0.5235 | Loss: 3.0162
+2026-03-14 20:25:01.600 | INFO     | src.trainer:evaluate:269 - Epoch 273 | Score: 0.5294 | Loss: 3.0134
+2026-03-14 20:25:23.820 | INFO     | src.trainer:evaluate:269 - Epoch 275 | Score: 0.5252 | Loss: 3.0477
+2026-03-14 20:25:45.815 | INFO     | src.trainer:evaluate:269 - Epoch 277 | Score: 0.5268 | Loss: 2.9937
+2026-03-14 20:26:08.121 | INFO     | src.trainer:evaluate:269 - Epoch 279 | Score: 0.5285 | Loss: 3.0286
+2026-03-14 20:26:09.133 | WARNING  | src.trainer:train:341 - Early stopping triggered at epoch 279
+2026-03-14 20:26:09.134 | INFO     | src.trainer:train:345 - Training completed
+2026-03-14 20:26:22.305 | INFO     | src.trainer:seed_all:31 - Set random seed to 42
+2026-03-14 20:26:22.306 | INFO     | __main__:main:24 - Starting LinearProbing-FineTuning Experiment: BaselineDINOOCT
+2026-03-14 20:26:22.306 | INFO     | __main__:main:40 - Config: CLASSIFICATION | Space: euclidean | Model: baseline
+2026-03-14 20:26:22.326 | INFO     | src.data.sampler:get_sampler:103 - Using standard PyTorch random sampling.
+2026-03-14 20:26:24.256 | INFO     | src.losses:get_loss:16 - Using CrossEntropyLoss for Classification
+2026-03-14 20:26:24.258 | INFO     | src.trainer:seed_all:31 - Set random seed to 42
+2026-03-14 20:26:29.097 | INFO     | src.trainer:__init__:83 - Trainer initialized for CLASSIFICATION-EUCLIDEAN-DINO
+2026-03-14 20:26:29.097 | INFO     | __main__:main:89 - Standard Classification
+2026-03-14 20:26:29.097 | INFO     | src.trainer:simple_fit:409 - >>> STARTING SIMPLE CLASSIFICATION TRAINING
+2026-03-14 20:26:29.100 | INFO     | src.trainer:train:279 - Training stage: standard_classification for a remaining of 300 epochs
+2026-03-14 20:26:29.101 | INFO     | src.trainer:train:292 - Starting fresh training (ignoring previous checkpoints)
