@@ -62,7 +62,7 @@ def main(cfg: DictConfig):
 
     training_mode = TrainingMode(mode_str)
     
-    train_aug = get_augmentations(
+    train_aug, test_aug = get_augmentations(
         aug_mode=aug_mode.value, 
         transform_size=cfg.data.image_size,
         training_mode=training_mode
@@ -72,7 +72,8 @@ def main(cfg: DictConfig):
         batch_size=cfg.data.batch_size,
         num_workers=cfg.data.num_workers,
         pin_memory=cfg.data.pin_memory,
-        train_transform=train_aug
+        train_transform=train_aug,
+        test_transform=test_aug
     )
     
     train_ds, val_ds, _ = loader.build_datasets()

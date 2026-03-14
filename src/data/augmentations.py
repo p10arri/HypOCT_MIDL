@@ -17,22 +17,26 @@ import random
 
 from src.utils.enums import Augmentation, TrainingMode
 
-def get_augmentations(transform_size:int, aug_mode:str, training_mode:TrainingMode):
+def get_augmentations(transform_size:int, aug_mode:str=None, training_mode:TrainingMode=None):
 
     # use two augmentations for PairwiseCELoss
-    two_views = True if training_mode in [TrainingMode.SIMSIAM, TrainingMode.CONTRASTIVE] else False
-    mode = Augmentation(aug_mode)
-    if mode == Augmentation.NORMAL:
-        transformations = NormalTrainTransform(transform_size=transform_size, two_views=two_views)
-    elif mode == Augmentation.OCT_CLASSIFIER:
-        transformations = OCTClassifierTrainTransform(transform_size=transform_size, two_views=two_views)
-    elif mode == Augmentation.HEAVY:
-        transformations = HeavyTrainTransform(transform_size=transform_size, two_views=two_views)
-    
-    else:
-        raise ValueError(f"Unsupported augmentation mode: {aug_mode}")
+    two_views = False
+    train_transform = None
+    if training_mode and aug_mode:
+        two_views = True if training_mode in [TrainingMode.SIMSIAM, TrainingMode.CONTRASTIVE] else False
+        mode = Augmentation(aug_mode)
+        if mode == Augmentation.NORMAL:
+            train_transform = NormalTrainTransform(transform_size=transform_size, two_views=two_views)
+        elif mode == Augmentation.OCT_CLASSIFIER:
+            train_transform = OCTClassifierTrainTransform(transform_size=transform_size, two_views=two_views)
+        elif mode == Augmentation.HEAVY:
+            train_transform = HeavyTrainTransform(transform_size=transform_size, two_views=two_views)
+        
+        else:
+            raise ValueError(f"Unsupported augmentation mode: {aug_mode}")
 
-    return transformations
+    test_transform = TestTransform(transform_size=transform_size, two_views=two_views)
+    return train_transform, test_transform
 
 # # classification OCT Taha
 # train_transform = transforms.Compose([transforms.RandomAffine(0,(0.05,0.05),fill=0, interpolation=transforms.InterpolationMode.BILINEAR),
@@ -48,7 +52,7 @@ class OCTClassifierTrainTransform(object):
         self.transform = transforms.Compose([
             transforms.ToPILImage(),
             # Ensure 3 channels for ViT/DINO compatibility
-            transforms.Lambda(lambda x: x.convert('L')), 
+            transforms.Lambda(lambda x: x.convert('RGB')), 
             # Resize to consistent input size before geometric transforms
             transforms.Resize((transform_size, transform_size), interpolation=InterpolationMode.BILINEAR),
             # Taha's specific geometric augmentations
@@ -66,7 +70,8 @@ class OCTClassifierTrainTransform(object):
             # Convert to Tensor and apply normalization
             transforms.ToTensor(),
             transforms.Normalize(
-                mean=0.5, std=0.5,
+                mean=[0.485, 0.456, 0.406],  # ImageNet
+                std=[0.229, 0.224, 0.225], 
                 )
         ])
     
@@ -82,7 +87,7 @@ class NormalTrainTransform(object):
 
         self.transform = transforms.Compose([
             transforms.ToPILImage(),
-            transforms.Lambda(lambda x: x.convert('L')), # duplicate channel if grayscale -> compatibility with ImageNet
+            transforms.Lambda(lambda x: x.convert('RGB')), # duplicate channel if grayscale -> compatibility with ImageNet
             transforms.RandomResizedCrop(
                 transform_size,
                 scale=(0.2, 1.0),
@@ -91,7 +96,8 @@ class NormalTrainTransform(object):
             transforms.RandomHorizontalFlip(p=0.5),
             transforms.ToTensor(),
             transforms.Normalize(
-                mean=0.5, std=0.5,
+                mean=[0.485, 0.456, 0.406],  # ImageNet
+                std=[0.229, 0.224, 0.225], 
             ),
         ])
     
@@ -130,7 +136,7 @@ class HeavyTrainTransform(object):
         self.transform = transforms.Compose(
             [
                 transforms.ToPILImage(),
-                transforms.Lambda(lambda x: x.convert('L')), # duplicate channel if grayscale -> compatibility with ImageNet
+                transforms.Lambda(lambda x: x.convert('RGB')), # duplicate channel if grayscale -> compatibility with ImageNet
                 transforms.RandomResizedCrop(
                     transform_size, scale=(0.5, 1.0), interpolation=InterpolationMode.BICUBIC, # mod -> bigger crop avoid background only imgs
                 ),
@@ -148,14 +154,15 @@ class HeavyTrainTransform(object):
                 Solarization(p=0.0),
                 transforms.ToTensor(),
                 transforms.Normalize(
-                    mean=0.5, std=0.5,
+                    mean=[0.485, 0.456, 0.406],  # ImageNet
+                    std=[0.229, 0.224, 0.225], 
                 ),
             ]
         )
         self.transform_prime = transforms.Compose(
             [
                 transforms.ToPILImage(),
-                transforms.Lambda(lambda x: x.convert('L')), # duplicate channel if grayscale -> compatibility with ImageNet
+                transforms.Lambda(lambda x: x.convert('RGB')), # duplicate channel if grayscale -> compatibility with ImageNet
                 transforms.RandomResizedCrop(
                     transform_size, scale=(0.5, 1.0), interpolation=InterpolationMode.BICUBIC # mod -> bigger crop avoid background only imgs
                 ),
@@ -173,7 +180,8 @@ class HeavyTrainTransform(object):
                 Solarization(p=0.2),
                 transforms.ToTensor(),
                 transforms.Normalize(
-                    mean=0.5, std=0.5,
+                    mean=[0.485, 0.456, 0.406],  # ImageNet
+                    std=[0.229, 0.224, 0.225], 
                 ),
             ]
         )
@@ -184,32 +192,32 @@ class HeavyTrainTransform(object):
         else:
             return self.transform(sample)
     
-# class TestTransform(object):
-#     def __init__(self, transform_size=224, two_views=False):
-#             self.two_views = two_views
-#             # slightly larger resize to maintain aspect ratio before crop
-#             resize_dim = int((256 / 224) * transform_size)
+class TestTransform(object):
+    def __init__(self, transform_size=224, two_views=False):
+            self.two_views = two_views
+            # slightly larger resize to maintain aspect ratio before crop
+            resize_dim = int((256 / 224) * transform_size)
 
-#             self.transform = transforms.Compose([
-#                 transforms.ToPILImage(),                 
-#                 transforms.Lambda(lambda x: x.convert('L')),
-#                 transforms.Resize(
-#                     resize_dim, # Dynamic resize
-#                     interpolation=InterpolationMode.BICUBIC,
-#                 ),
-#                 transforms.CenterCrop(transform_size),  # Final output will be 64x64
-#                 transforms.ToTensor(),
-#                 transforms.Normalize(
-#                     mean=[0.485, 0.456, 0.406],  # ImageNet
-#                     std=[0.229, 0.224, 0.225],  
-#                 ),
-#             ])
+            self.transform = transforms.Compose([
+                transforms.ToPILImage(),                 
+                transforms.Lambda(lambda x: x.convert('RGB')),
+                transforms.Resize(
+                    resize_dim, # Dynamic resize
+                    interpolation=InterpolationMode.BICUBIC,
+                ),
+                transforms.CenterCrop(transform_size),  # Final output will be 64x64
+                transforms.ToTensor(),
+                transforms.Normalize(
+                    mean=[0.485, 0.456, 0.406],  # ImageNet
+                    std=[0.229, 0.224, 0.225],  
+                ),
+            ])
 
-#     def __call__(self, sample):
-#         if self.two_views:
-#             return self.transform(sample), self.transform(sample)
-#         else:
-#             return self.transform(sample)
+    def __call__(self, sample):
+        if self.two_views:
+            return self.transform(sample), self.transform(sample)
+        else:
+            return self.transform(sample)
 
 
 # class GaussianBlurSimSiam(object):

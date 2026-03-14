@@ -330,7 +330,7 @@ class Trainer:
                 wandb.log({"train/lr": self.optimizer.param_groups[0]["lr"]}, step=self.global_step)
             
             # Evaluation checkpoint
-            if (epoch + 1) % self.cfg.eval_frequency == 0:
+            if (epoch + 1) % self.cfg.eval_frequency == 0 and epoch >= num_epochs//10:
                 score, is_best = self.evaluate()
                 if self.early_stopping_patience:
                     if is_best:

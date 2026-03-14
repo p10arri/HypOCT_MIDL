@@ -66,10 +66,15 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
 
 
     # Test Dataloader
+    _, test_aug = get_augmentations(
+        transform_size=cfg.data.image_size,
+    )
+
     loader = NineClassesDatasetLoader(
         batch_size=cfg.data.batch_size,
         num_workers=cfg.data.num_workers,
         pin_memory=cfg.data.pin_memory,
+        test_transform=test_aug,
     )
     
     _, _, test_loader = loader.build_dataloaders()
@@ -133,7 +138,7 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
             f"\t Mean Accuracy: {results.get('mean_accuracy', 0.0):.4f}\n"
         )
 
-    save_results_to_csv(results, metadata, "results/evaluation_summary.csv")
+    save_results_to_csv(results, metadata, "results/test_results_summary.csv")
 
     # VISUALIZATION
 
@@ -294,7 +299,7 @@ if __name__ == "__main__":
 
             # Get Basline Class Accuracy comparison
             csv_baseline_summary_path = "results/baseline_evaluation_summary.csv"
-            if not if os.path.exists(csv_baseline_summary_path):
+            if not os.path.exists(csv_baseline_summary_path):
                 comparison_viz_aux = Visualizer(space=Space.EUCLIDEAN, experiment=exp_folders) 
                 comparison_viz_aux.plot_class_accuracies(
                     csv_path=csv_baseline_summary_path,

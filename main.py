@@ -39,7 +39,7 @@ def main(cfg: DictConfig):
     
     logger.info(f"Config: {training_mode.name} | Space: {space.value} | Model: {model_variant.value}")
 
-    train_aug = get_augmentations(
+    train_aug, test_aug = get_augmentations(
         aug_mode=aug_mode.value, 
         transform_size=cfg.data.image_size,
         training_mode= training_mode
@@ -49,7 +49,8 @@ def main(cfg: DictConfig):
         batch_size=cfg.data.batch_size,
         num_workers=cfg.data.num_workers,
         pin_memory=cfg.data.pin_memory,
-        train_transform=train_aug
+        train_transform=train_aug,
+        test_transform= test_aug,
         )
     
     train_ds, val_ds, test_ds = loader.build_datasets()
@@ -73,7 +74,7 @@ def main(cfg: DictConfig):
         available_params = OmegaConf.to_container(cfg.model.optimizer_params)
         raise KeyError(f"Could not find LR for mode='{mode_key}' and space='{space_key}'")
 
-
+    
     trainer = Trainer(
         cfg=cfg,
         model=model,
@@ -82,7 +83,11 @@ def main(cfg: DictConfig):
         eval_loader=val_loader
     )
 
-    trainer.fit(lr_lp, lr_ft)
+    # trainer.fit(lr_lp, lr_ft)
+
+    # Perform the training
+    logger.info("Standard Classification")
+    trainer.simple_fit()
 
 if __name__ == "__main__":
     main()

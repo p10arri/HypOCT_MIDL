@@ -33,7 +33,6 @@ class BaselineTransformer(nn.Module):
         backbone = timm.create_model(encoder_version, 
             pretrained=pretrained, 
             num_classes=0, # remove classifier nn.Linear-> get encoder features
-            in_chans=1,
             )
 
         # Freeze params if requested

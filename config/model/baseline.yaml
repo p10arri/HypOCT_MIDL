@@ -13,7 +13,7 @@ optimizer_params:
       euclidean: 
         lr_lp: 1e-3
         lr_ft: 3e-5
-        lr: 3e-5
+        lr: 5e-4
     # simsiam:
     #   euclidean: {'encoder': 2e-6, 'projector': 1e-5, 'predictor': 1e-4, 'riemann_head': 1e-5}
       
