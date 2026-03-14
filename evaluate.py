@@ -159,6 +159,14 @@ def run_evaluation(experiment_name: str, path:str| Path = "results/evaluation_su
         path=str(viz_path),
     )
 
+    
+    # Plot 1.1: AMD grouped projection
+    visualizer.plot_embeddings_amd_grouped(
+        embeddings, 
+        labels,
+        path=str(viz_dir / "embedding_projection_amd_grouped.png"),
+    )
+
     # Plot 2: Standard Confusion matrix
     cm_path = viz_dir / "confusion_matrix.png"
     # use argmax on logits for predictions

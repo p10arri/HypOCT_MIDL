@@ -119,6 +119,102 @@ class Visualizer:
         plt.savefig(path, bbox_inches='tight', dpi=300)
         plt.close()
     
+    def plot_embeddings_amd_grouped(self, embs: np.ndarray, labels: np.ndarray, path: str, title: str = "Embedding Projection (Grouped AMD vs. Other Pathologies)"):
+        """Main plotting entry point with support for Hyperbolic UMAP. Age-Related Macroma Degeneracy are grouped"""
+
+        # Dimension reduction
+        if embs.shape[1] > 2:
+            if self.space == Space.HYPERBOLIC:
+                reducer = umap.UMAP(
+                    n_components=2, 
+                    output_metric='hyperboloid',    # Output in Lorentz model
+                    n_neighbors=50,                 # Broad view to see across the disk
+                    min_dist=0.1, 
+                    densmap=False,                  #  Non-Euclidean output metric not supported for densMAP
+                    random_state=1337
+                )
+            elif self.space == Space.SPHERICAL:
+                reducer = umap.UMAP(
+                    n_components=2, 
+                    metric='cosine',        # Critical for spherical input
+                    n_neighbors=50,         # Broad view to see across the sphere
+                    min_dist=0.3,           # Spread points out
+                    densmap=True,           # Preserves local density better
+                    random_state=1337
+                )
+            else:
+                reducer = umap.UMAP(n_components=2, metric='euclidean', random_state=1337)
+            
+            embs_2d = reducer.fit_transform(embs)
+        else:
+            embs_2d = embs
+
+        fig, ax = plt.subplots(figsize=(12, 10))
+        
+        # Projections
+        if self.space == Space.HYPERBOLIC:
+            embs_2d = self.hyperbolic_space.project_hyperboloid_to_poincare(embs_2d)
+            self._setup_circular_boundary(ax, is_poincare=True)
+        
+        if self.space == Space.SPHERICAL:
+            # Get directions by unit-normalizing
+            norms = np.linalg.norm(embs_2d, axis=1, keepdims=True)
+            directions = embs_2d / (norms + 1e-8)
+            # Scale radius by Min-Max normalization
+            min_n, max_n = norms.min(), norms.max()
+            scaled_radius = (norms - min_n) / (max_n - min_n + 1e-8)
+            # reconstruct 2D coordinates
+            embs_2d = directions * scaled_radius
+
+            self._setup_circular_boundary(ax, is_poincare=False)
+
+        # Convert labels to class names
+        class_names_list = NineClassesLabel.to_name(labels)
+
+        # Define the new class
+        to_merge = ["CNV1", "CNV2", "CNV3", "GA", "IAMD"]
+        new_class_names_list = []
+        for name in class_names_list:
+            name_upper = name.upper()
+            if name_upper in to_merge:
+                new_class_names_list.append("AMD")
+            else:
+                new_class_names_list.append(name_upper)
+                
+        # Plot
+        df_plot = pd.DataFrame({
+            'x': embs_2d[:, 0],
+            'y': embs_2d[:, 1],
+            'Label': [name.upper() for name in new_class_names_list]
+        })
+
+
+        scatter_plot = sns.scatterplot(
+            data=df_plot, x='x', y='y',
+            palette='tab10', s=20, alpha=0.8, edgecolor='none', ax=ax,
+            hue='Label', # Color based in new_class_names_list
+            style=class_names_list # Different shapes for all classes included to_merge classes
+        )
+        
+        subtitle = {
+            Space.HYPERBOLIC: "Poincare Disk",
+            Space.SPHERICAL: "Spherical Surface",
+            Space.EUCLIDEAN: "Euclidean Plane"
+        }.get(self.space, "Projection")
+
+        ax.set_title(f"{title}\n for {self.experiment} onto {subtitle}", fontsize=14, fontweight='bold')
+        
+        if self.space == Space.EUCLIDEAN:
+            ax.grid(True, linestyle='--', alpha=0.6)
+        else:
+            ax.axis("off") 
+
+        ax.legend(title='Classes', bbox_to_anchor=(1.05, 1), loc='upper left', borderaxespad=0.)
+
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        plt.savefig(path, bbox_inches='tight', dpi=300)
+        plt.close()
+    
     def _setup_circular_boundary(self, ax, is_poincare: bool = False):
         """
         Draws a reference circle for geometry context.
