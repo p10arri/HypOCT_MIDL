@@ -219,13 +219,20 @@ def save_results_to_csv(results: dict, metadata: dict, output_path: str):
 
     # Add Global & Per-Class Metrics
     row["mean_roc_auc"] = results.get("mean_roc_auc", 0.0)
+    row[f"mean_accuracy"] = results.get("mean_accuracy", 0.0)
 
+    # Add class accuracy
     for i, acc in enumerate(results.get("accuracy_per_class", [])):
         row[f"class_{i}_accuracy"] = acc
+    # Add class recall
     for i, rec in enumerate(results.get("recall_per_class", [])):
         row[f"class_{i}_recall"] = rec
 
-    row[f"mean_accuracy"] = results.get("mean_accuracy", 0.0)
+    # Add class ROC Auc
+    for key, value in results.items():
+        if key.startswith("roc_auc_class_"):
+            row[key] = value
+
     # Add Mann-Whitney Results
     stat_tests = results.get("statistical_tests", {})
     for class_id, test_res in stat_tests.items():
@@ -298,12 +305,15 @@ if __name__ == "__main__":
         try:
             # Use a default visualizer instance to access the plotting utility
             comparison_viz = Visualizer(space=Space.EUCLIDEAN, experiment=exp_folders) 
+
+            # Plot accuracies
             comparison_viz.plot_class_accuracies(
                 csv_path=csv_summary_path,
                 output_path="results/global_class_accuracy_comparison.png",
                 title="Class Accuracy Comparison"
             )
-            logger.success("Global comparison plot saved to results/global_class_accuracy_comparison.png")
+
+            logger.success("Plot saved to results/global_class_accuracy_comparison.png")
 
             # Get Basline Class Accuracy comparison
             csv_baseline_summary_path = "results/baseline_evaluation_summary.csv"
@@ -316,6 +326,14 @@ if __name__ == "__main__":
                 )
                 logger.success("Baselines comparison plot saved to results/baseline_class_accuracy_comparison.png")
 
+            # Plot Radar ROC AUC
+            comparison_viz.plot_roc_auc_radar(
+                csv_path="results/test_results_summary.csv",
+                output_path="results/global_roc_auc_radar_comparison.png",
+                title="Geometric Performance: Per-Class ROC AUC"
+            )
+            logger.success("Global Radar plot saved to results/global_roc_auc_radar_comparison.png")
+            
         except Exception as e:
             logger.error(f"Failed to generate global comparison plot: {e}")
 

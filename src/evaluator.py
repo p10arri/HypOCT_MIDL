@@ -303,12 +303,8 @@ class Evaluator:
 
             labels_np = labels.cpu().numpy()
             probs_np = probs.cpu().numpy()
-            preds_np = preds.cpu().numpy()
-
-            # Compute Metrics
-            class_stats = self._compute_per_class_metrics(labels_np, preds_np)
-            global_stats = self._compute_global_metrics(labels_np, probs_np)
-
+            preds_np = preds.cpu().numpy()          
+            
             # Compute Recall
             # Backbones embeddings are used for recall calculation
             res_body = self._recall_dict(embs, labels, return_dict=True)
@@ -345,11 +341,7 @@ class Evaluator:
             probs_np = knn_probs.cpu().numpy()
             preds_np = pred_indices[:, 0].cpu().numpy()
             labels_np = labels.cpu().numpy()
-
-            # Compute Metrics
-            class_stats = self._compute_per_class_metrics(labels_np, preds_np)
-            global_stats = self._compute_global_metrics(labels_np, probs_np)
-        
+                  
             # Compute Recall
             res_head = self._recall_dict(logits, labels, return_dict=True)
             recall_head = {f"head_{k}": v for k, v in res_head.items()}
@@ -360,10 +352,16 @@ class Evaluator:
             # Compute Mann-Whitney Test
             stat_embs = logits.cpu().numpy()             
             statistical_tests = self._perform_mann_whitney_tests(stat_embs, labels_np)
-       
+
+        # Compute Metrics
+        class_stats = self._compute_per_class_metrics(labels_np, preds_np)
+        global_stats = self._compute_global_metrics(labels_np, probs_np)
+        per_class_roc = self._compute_per_class_roc_auc(labels_np, probs_np) 
+        
         return {
             **recall_head, 
             **recall_body,
+            **per_class_roc,
             **class_stats,
             **global_stats,
             **statistical_tests,
@@ -430,7 +428,8 @@ class Evaluator:
             
         return {"mean_roc_auc": m_roc}
 
-    def _perform_mann_whitney_tests(self, embs: np.ndarray, labels: np.ndarray) -> Dict[str, Dict[str, float]]:
+    @staticmethod
+    def _perform_mann_whitney_tests(embs: np.ndarray, labels: np.ndarray) -> Dict[str, Dict[str, float]]:
         """
         Performs Mann-Whitney U tests to determine if intra-class embedding 
         magnitudes differ significantly from inter-class magnitudes.
@@ -455,6 +454,29 @@ class Evaluator:
             
         return {"statistical_tests": results}
 
+    @staticmethod
+    def _compute_per_class_roc_auc(y_true: np.ndarray, y_probs: np.ndarray) -> Dict[str, float]:
+        """
+        Calculates ROC AUC for each class using a One-vs-Rest (OvR) approach.
+        """
+        unique_classes = np.unique(y_true)
+        roc_auc_per_class = {}
+
+        for i, class_label in enumerate(unique_classes):
+            # Create binary labels: 1= current class, 0=rest
+            binary_labels = (y_true == class_label).astype(int)
+            
+            # Extract probabilities for the current class column
+            class_probs = y_probs[:, i] # Assume sorted order
+            
+            try:
+                score = roc_auc_score(binary_labels, class_probs)
+                roc_auc_per_class[f"roc_auc_class_{class_label}"] = float(score)
+            except ValueError:
+                # Occurs if a class has no samples in the current batch/split
+                roc_auc_per_class[f"roc_auc_class_{class_label}"] = 0.0
+                
+        return roc_auc_per_class
     
     def save_baseline_metrics(self, results: Dict[str, Any], path: str | Path):
         """

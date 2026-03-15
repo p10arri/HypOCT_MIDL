@@ -479,3 +479,55 @@ class Visualizer:
         plt.savefig(output_path, bbox_inches='tight', dpi=300)
         plt.close()
         logger.info(f"Class accuracy comparison saved to {output_path}")
+
+    def plot_roc_auc_radar(self, csv_path: str, output_path: str, title: str = "Pathologic ROC Curve"):
+        """
+        Generates a radar chart comparing ROC AUC across all classes for each experiment.
+        """
+        if not os.path.exists(csv_path):
+            logger.warning(f"CSV not found at {csv_path}. Skipping radar plot.")
+            return
+
+        df = pd.read_csv(csv_path)
+        if df.empty:
+            return
+
+        # Map ROC AUC columns
+        roc_cols = sorted([c for c in df.columns if "roc_auc_class_" in c])
+        labels = [NineClassesLabel.to_name(int(c.split('_')[-1]))[0].upper() for c in roc_cols]
+        num_vars = len(labels)
+
+        # Compute angles for the radar chart
+        angles = np.linspace(0, 2 * np.pi, num_vars, endpoint=False).tolist()
+        angles += angles[:1]
+
+        fig, ax = plt.subplots(figsize=(10, 10), subplot_kw=dict(polar=True))
+
+        # Plot each experiment
+        colors = plt.cm.get_cmap("Set1", len(df))
+
+        for i, (idx, row) in enumerate(df.iterrows()):
+            values = row[roc_cols].values.flatten().tolist()
+            values += values[:1] # Close the loop
+            
+            exp_name = row['experiment_name']
+            ax.plot(angles, values, color=colors(i), linewidth=2, label=exp_name)
+            ax.fill(angles, values, color=colors(i), alpha=0.15)
+
+        ax.set_theta_offset(np.pi / 2)
+        ax.set_theta_direction(-1)
+
+        ax.set_xticks(angles[:-1])
+        ax.set_xticklabels(labels, fontsize=11, fontweight='bold')
+
+        ax.set_ylim(0.4, 1.0)
+        ax.set_yticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+        ax.set_yticklabels(["0.5", "0.6", "0.7", "0.8", "0.9", "1.0"], color="grey", size=8)
+        
+        plt.title(title, size=16, fontweight='bold', y=1.1)
+        plt.legend(loc='upper right', bbox_to_anchor=(1.3, 1.1))
+
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        plt.savefig(output_path, bbox_inches='tight', dpi=300)
+        plt.close()
+        logger.info(f"Radar chart saved to {output_path}")
