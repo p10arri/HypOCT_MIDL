@@ -1,4 +1,4 @@
-# HeavyTrainTransform-> https://github.com/facebookresearch/vicreg/blob/main/augmentations.py#L37
+# HeavyAugmentations-> https://github.com/facebookresearch/vicreg/blob/main/augmentations.py#L37
 
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 # All rights reserved.
@@ -26,11 +26,13 @@ def get_augmentations(transform_size:int, aug_mode:str=None, training_mode:Train
         two_views = True if training_mode in [TrainingMode.SIMSIAM, TrainingMode.CONTRASTIVE] else False
         mode = Augmentation(aug_mode)
         if mode == Augmentation.NORMAL:
-            train_transform = NormalTrainTransform(transform_size=transform_size, two_views=two_views)
-        elif mode == Augmentation.OCT_CLASSIFIER:
-            train_transform = OCTClassifierTrainTransform(transform_size=transform_size, two_views=two_views)
+            train_transform = NormalAugmentations(transform_size=transform_size, two_views=two_views)
         elif mode == Augmentation.HEAVY:
-            train_transform = HeavyTrainTransform(transform_size=transform_size, two_views=two_views)
+            train_transform = HeavyAugmentations(transform_size=transform_size, two_views=two_views)
+        elif mode == Augmentation.OCT_NORMAL:
+            train_transform = OCTNormalAugmentations(transform_size=transform_size, two_views=two_views)
+        elif mode == Augmentation.OCT_HEAVY:
+            raise ValueError(f"[NOT INTEGRATED] Unsupported augmentation mode: {aug_mode}")        
         
         else:
             raise ValueError(f"Unsupported augmentation mode: {aug_mode}")
@@ -45,7 +47,7 @@ def get_augmentations(transform_size:int, aug_mode:str=None, training_mode:Train
 #                                       transforms.ConvertImageDtype(torch.float32),
 #                                       transforms.Normalize(*NORM)])
 
-class OCTClassifierTrainTransform(object):
+class OCTNormalAugmentations(object):
     def __init__(self, transform_size=224, rotation=15, two_views: bool = False):
         self.two_views = two_views
 
@@ -81,7 +83,7 @@ class OCTClassifierTrainTransform(object):
         else:
             return self.transform(sample)
 
-class NormalTrainTransform(object):
+class NormalAugmentations(object):
     def __init__(self, transform_size=224, two_views: bool = False):
         self.two_views = two_views
 
@@ -130,7 +132,7 @@ class Solarization(object):
         else:
             return img
 
-class HeavyTrainTransform(object):
+class HeavyAugmentations(object):
     def __init__(self, transform_size=224, two_views=False):
         self.two_views = two_views
         self.transform = transforms.Compose(
@@ -232,7 +234,7 @@ class TestTransform(object):
 #             x = x.filter(ImageFilter.GaussianBlur(radius=sigma))
 #         return x
 
-# class TrainTransformSimSiam(object):
+# class AugmentationsSimSiam(object):
 #     """
 #     Official SimSiam augmentation pipeline.
 #     Generates two differently augmented views of the same image.

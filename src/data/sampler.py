@@ -6,7 +6,7 @@ import math
 from typing import List, Dict, Optional, Sequence, Iterator, Any, Tuple
 from loguru import logger
 
-from src.utils.enums import ModelVariant, NineClassesLabel, Space
+from src.utils.enums import TrainingMode, NineClassesLabel, Space
 
 def get_labels_to_indices(labels: Sequence) -> Dict[Any, np.ndarray]:
     """Maps each unique label to an array of indices for that label."""
@@ -85,55 +85,37 @@ class UniqueSubsetSampler(BaseHypSampler):
             idxs = self.labels_to_indices[cls]
             all_indices.extend(self._safe_random_choice(idxs, self.m_per_class, rng))
             
-        return iter(all_indices)
-
+        # return iter(all_indices)
+        return len(self.all_classes) * self.m_per_class
 
 class SamplerFactory:
     
     @staticmethod
     def get_sampler(cfg, dataset: Any) -> Tuple[Optional[Sampler], Optional[Sampler]]:
         """
-        Returns (sampler, batch_sampler) based on ModelVariant and SimSiam state.
+        Returns (sampler, batch_sampler) based on TrainingMode
         """
         sampler = None
         batch_sampler = None
-        space = Space(cfg.space.name)
+        training_mode = TrainingMode(cfg.training_mode)
 
-        if cfg.simsiam or space == Space.EUCLIDEAN:
-            logger.info("Using standard PyTorch random sampling.")
-            return None, None
-
-        try:
-            model_variant = ModelVariant(cfg.model.name)
-        except ValueError:
-            logger.error(f"Unknown model variant in config: {cfg.model.name}")
-            raise
-
-        labels = dataset.get_labels()
-        seed = cfg.seed
-
-        # Logic for ViT / DINO (Batch Sampler)
-        if model_variant in [ModelVariant.VIT, ModelVariant.DINO]:
-            logger.info(f"Assigning AllClassesKSampler for {model_variant.name}")
+        if training_mode == TrainingMode.CONTRASTIVE:
+            logger.info(f"Assigning AllClassesKSampler for {TrainingMode.name} mode")
             
             num_classes = NineClassesLabel.num_classes()
             # Ensure at least 1 image per class in a batch
             k_val = max(1, cfg.data.batch_size // num_classes)
             
             batch_sampler = AllClassesKSampler(
-                labels=labels, 
+                labels=dataset.get_labels(), 
                 k_per_class=k_val, 
-                seed=seed
+                seed=cfg.seed
             )
 
-        # Logic for MLP (Standard Sampler) # TODO:CURRENTLY NOT IN USE
-        elif model_variant == ModelVariant.MLP:
-            logger.info("Assigning UniqueSubsetSampler for MLP")
-            
-            sampler = UniqueSubsetSampler(
-                labels=labels, 
-                m_per_class=cfg.data.sampling.m_per_class, 
-                seed=seed
-            )
+        else:
+            # Standard SUPERVISED Euclidean training
+            logger.info("Using standard PyTorch random sampling")
+            return None, None
 
         return sampler, batch_sampler
+    

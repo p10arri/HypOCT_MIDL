@@ -8,14 +8,9 @@ class Space(Enum):
     SPHERICAL = "spherical"
     HYPERBOLIC = "hyperbolic"
 
-class ModelVariant(Enum):
-    DINO = 'dino'
-    VIT = 'vit'
-    BASELINE = 'baseline'
-
 class TrainingMode(Enum):
-    # Standard classification: 1 image -> logits -> CrossEntropy
-    CLASSIFICATION = "classification" 
+    # Standard supervised: 1 image -> logits -> CrossEntropy
+    SUPERVISED = "supervised" 
     # Self-supervised/Metric: 2 views -> embeddings -> PairwiseCELoss
     CONTRASTIVE = "contrastive"       
     # Siamese SSL: 2 views -> projection/prediction head -> Cosine Similarity
@@ -74,7 +69,8 @@ class NineClassesLabel(Enum):
 class Augmentation(Enum):
     NORMAL = "normal"
     HEAVY = "heavy"
-    OCT_CLASSIFIER = "oct_classifier"
+    OCT_NORMAL = "oct_normal"
+    OCT_HEAVY = "oct_heavy"
 
 class OptimizerType(Enum):
     ADAM = "adam"
@@ -84,9 +80,6 @@ class OptimizerType(Enum):
 # Helper Functions
 def to_space(value: str) -> Space:
     return Space(value)
-
-def to_model(value: str) -> ModelVariant: # Fixed naming from ModelType
-    return ModelVariant(value)
 
 def to_optimizer(value: str) -> OptimizerType:
     return OptimizerType(value)

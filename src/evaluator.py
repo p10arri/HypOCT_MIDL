@@ -1,500 +1,295 @@
-from __future__ import annotations
-
-from typing import Dict, Tuple, List, Optional, Union, Any
-from tqdm import tqdm
-
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader
-from loguru import logger
-from pathlib import Path
-
 import numpy as np
+from typing import Dict, Any, List, Tuple, Union
+from torch.utils.data import DataLoader
 from scipy import stats
-from sklearn.metrics import recall_score, roc_auc_score, confusion_matrix
-from sklearn.neighbors import KNeighborsClassifier
 
-from src.utils.hyperbolic_function import HyperbolicSpace
-from src.utils.enums import Space
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score, recall_score, roc_auc_score, confusion_matrix
+from src.utils.enums import Space, TrainingMode, NineClassesLabel
 
+from geoopt.manifolds import PoincareBall
 
 class Evaluator:
     def __init__(
         self, 
         device: torch.device, 
-        space: Space = Space.EUCLIDEAN,
-        hyp_c: float = 0.0, 
+        space: Space,
+        training_mode: TrainingMode,
+        hyp_c: float,
         k_list: List[int] = [1, 2, 4, 8, 16, 32]
     ):
         self.device = device
         self.space = space
+        self.training_mode = training_mode
         self.hyp_c = hyp_c
         self.k_list = k_list
 
     @torch.no_grad()
-    def get_embeddings(
-        self,
-        model: nn.Module,
-        dataloader: DataLoader,
-        skip_head: bool = False,
-        show_progress: bool = False
-    ) -> Tuple[torch.Tensor, torch.Tensor]:
-
-        logger.debug(f"Extracting embeddings | skip_head={skip_head}")
+    def run(self, model: nn.Module, loader: DataLoader, loss_fn: nn.Module) -> Dict[str, Any]:
         model.eval()
 
-        all_embs = []
-        all_labels = []
-
-        loader = tqdm(dataloader) if show_progress else dataloader
+        all_outputs = []
+        all_targets = []
+        total_loss = 0.0
+        n_samples = 0
 
         for batch in loader:
-            images = batch["img"]
-            labels = batch["label"]
+            # Unpack batch
+            if isinstance(batch, (list, tuple)):
+                x, targets = batch[0], batch[1]
+            else:
+                x = batch["img"]
+                targets = batch["label"]
 
-            if isinstance(images, list):
-                images = images[0] # only use the first view
-
-            images = images.to(self.device)
-            emb = model(images, skip_head=skip_head)
-
-            all_embs.append(emb.cpu())
-            all_labels.append(labels.cpu())
-
-        embeddings = torch.cat(all_embs, dim=0)
-        labels = torch.cat(all_labels, dim=0)
-
-        # DEBUG: Ensure we got the whole dataset
-        logger.debug(f"Collected {embeddings.shape[0]} embeddings for evaluation")
-
-        return embeddings, labels
-
-    @staticmethod
-    def embedding_basic_stats(emb: torch.Tensor) -> Dict[str, float]:
-        """Computes basic statistics of embedding norms."""
-        emb_norm = torch.norm(emb, dim=-1, keepdim=True)
-        return {
-            "N": emb.shape[0],
-            "D": emb.shape[1],
-            "norm_mean": emb_norm.mean().item(),
-            "norm_std": emb_norm.std().item(),
-            "norm_min": emb_norm.min().item(),
-            "norm_max": emb_norm.max().item(),
-        }
-
-    @staticmethod
-    def _recall_at_k(T: torch.Tensor, Y: torch.Tensor, k: int) -> float:
-        """Vectorized computation of recall@k."""
-        T_expanded = T.view(-1, 1).expand(-1, k)        # [num_samples, k]
-        Y_topk = Y[:, :k]                               # [num_samples, k]
-        correct = (T_expanded == Y_topk).any(dim=1).float()  # [num_samples]
-        return correct.mean().item()
-
-    def _recall_dict(
-        self, 
-        x_emb: torch.Tensor, 
-        y_emb: torch.Tensor, 
-        return_dict: bool = False
-    ) -> Union[float, List[float]]:
-        """Calculates recall@k for the k_list using space-specific distance metrics."""
-        
-        x_emb = x_emb.to(self.device)
-        if self.space == Space.HYPERBOLIC:
-            hyp_space = HyperbolicSpace(c=self.hyp_c)
-            # dist_m = torch.stack([-hyp_space.distance(x_emb[i : i + 1], x_emb) for i in range(len(x_emb))])
-            dist_m = -hyp_space.distance(x_emb, x_emb)
-        
-        else:
-            # cosine similarity (dot product of normalized embs)
-            x_norm = nn.functional.normalize(x_emb, p=2, dim=1)
-            dist_m = x_norm @ x_norm.t()
-            
-
-        
-        dist_m = dist_m.cpu()
-        y_emb = y_emb.cpu() 
-        
-        # Ensure no more neighbours than available are requested
-        max_k = min(len(x_emb)-1, max(self.k_list))
-        _, topk_indices = dist_m.topk(1 + max_k, largest=True)
-        y_cur = y_emb[topk_indices[:, 1:]]
-
-        # recall_list = [self._recall_at_k(y_emb, y_cur, k) for k in self.k_list]
-        recall_dict = {f"recall@{k}": self._recall_at_k(y_emb, y_cur, k) for k in self.k_list}
-        return recall_dict if return_dict else recall_dict["recall@1"]
-
-    @torch.no_grad()
-    def evaluate_recall(self, model: nn.Module, dataloader: DataLoader) -> Dict[str, float]:
-        """Standard Recall@K evaluation."""
-        logger.debug("Running Recall@K evaluation")
-        emb, labels = self.get_embeddings(model, dataloader)
-        recalls = self._recall_dict(emb, labels, return_dict=True)
-
-        return {f"recall@{k}": r for k, r in zip(self.k_list, recalls)}
-    
-    @torch.no_grad()
-    def evaluate_head_body(self, model: nn.Module, dataloader: DataLoader):
-        """Compares recall between the penultimate layer and the final output layer."""
-        logger.debug("Running recall head-body evaluation")
-
-        emb_head, labels = self.get_embeddings(model, dataloader, skip_head=False)
-        emb_body, _ = self.get_embeddings(model, dataloader, skip_head=True)
-
-        recall_head = self._recall_dict(emb_head, labels, return_dict=True)
-        recall_body = self._recall_dict(emb_body, labels, return_dict=True)
-
-        return recall_head, recall_body, emb_head, emb_body
-
-    @staticmethod
-    def _topk_accuracy(output: torch.Tensor, target: torch.Tensor, topk=(1, 5)) -> List[torch.Tensor]:
-        """Computes top-k accuracy for categorical classification."""
-        maxk = max(topk)
-        batch_size = target.size(0)
-
-        _, pred = output.topk(maxk, dim=1, largest=True, sorted=True)
-        pred = pred.t()  # (maxk, B)
-        correct = pred.eq(target.view(1, -1).expand_as(pred))
-
-        res = []
-        for k in topk:
-            correct_k = correct[:k].reshape(-1).float().sum(0)
-            res.append(correct_k.mul_(100.0 / batch_size))
-        return res
-
-    @torch.no_grad()
-    def evaluate_topk(self, model: nn.Module, dataloader: DataLoader, topk=(1, 5)) -> Dict[str, float]:
-        """Standard classification Top-K accuracy."""
-        logger.debug("Running topk evaluation")
-        model.eval()
-
-        correct = {k: 0.0 for k in topk}
-        total = 0
-
-        for x, y in dataloader:
-            x, y = x.to(self.device), y.to(self.device)
-
-            logits = model(x)
-            accs = self._topk_accuracy(logits, y, topk=topk)
-
-            batch_size = x.size(0)
-            for k, acc in zip(topk, accs):
-                correct[k] += acc.item() * batch_size / 100.0
-
-            total += batch_size
-        return {f"top{k}": 100.0 * correct[k] / total for k in topk}
-
-    @staticmethod
-    @torch.no_grad()
-    def knn_predict(
-        queries: torch.Tensor,
-        bank: torch.Tensor,
-        bank_labels: torch.Tensor,
-        classes: int,
-        knn_k: int,
-        knn_t: float,
-        space: Space = Space.EUCLIDEAN,
-        hyp_c: float = 0.0,
-        is_self_comparison: bool = True
-    ) -> Tuple[torch.Tensor, torch.Tensor]:
-        """
-        Predicts labels using kNN with geometry-aware distance metrics.
-        """
-        # Compute Similarity Matrix based on Geometry
-        if space == Space.HYPERBOLIC:
-            hyp = HyperbolicSpace(c=hyp_c)
-            # Distance -> Similarity: exp(-dist)
-            dist_m = hyp.distance(queries, bank)
-            sim_matrix = torch.exp(-dist_m)
-        elif space == Space.SPHERICAL:
-            # Cosine similarity
-            q_norm = nn.functional.normalize(queries, p=2, dim=1)
-            b_norm = nn.functional.normalize(bank, p=2, dim=1)
-            sim_matrix = torch.mm(q_norm, b_norm.t())
-        else:
-            # Euclidean dot product (on normalized embeddings)
-            q_norm = nn.functional.normalize(queries, p=2, dim=1)
-            b_norm = nn.functional.normalize(bank, p=2, dim=1)
-            sim_matrix = torch.mm(q_norm, b_norm.t())
-
-        # Mask Diagonal to prevent Data Leakage
-        if is_self_comparison:
-            eye_mask = torch.eye(sim_matrix.size(0), device=sim_matrix.device) * -1e9
-            sim_matrix = sim_matrix + eye_mask
-
-        # Weighted kNN
-        sim_weight, sim_indices = sim_matrix.topk(k=knn_k, dim=-1)
-        sim_labels = torch.gather(bank_labels.expand(queries.size(0), -1), dim=-1, index=sim_indices)
-        
-        # Temperature scaling
-        sim_weight = (sim_weight / knn_t).exp()
-        
-        # Aggregate votes
-        one_hot_label = torch.zeros(queries.size(0) * knn_k, classes, device=queries.device)
-        one_hot_label = one_hot_label.scatter(dim=-1, index=sim_labels.view(-1, 1), value=1.0)
-        
-        pred_scores = torch.sum(
-            one_hot_label.view(queries.size(0), -1, classes) * sim_weight.unsqueeze(dim=-1),
-            dim=1,
-        )
-        
-        return pred_scores.argsort(dim=-1, descending=True), pred_scores
-
-    @torch.no_grad()
-    def evaluate_knn(
-        self,
-        model: nn.Module,
-        memory_loader: DataLoader,
-        test_loader: DataLoader,
-        classes: int,
-        knn_k: int = 200,
-        knn_t: float = 0.1,
-    ) -> Dict[str, float]:
-        """kNN Monitor evaluation for self-supervised learning."""
-        logger.debug("Running kNN evaluation")
-        model.eval()
-
-        # Build Feature Bank
-        feature_bank = []
-        feature_labels = []
-        for x, y in memory_loader:
-            if isinstance(x, list): x = torch.stack(x)
             x = x.to(self.device)
-            feature = model(x)
-            # feature = nn.functional.normalize(feature, dim=1) #TODO: test for HypVitNormal
-            feature_bank.append(feature)
-            feature_labels.append(y)
+            targets = targets.to(self.device)
 
-        feature_bank = torch.cat(feature_bank, dim=0).t().contiguous() 
-        feature_labels = torch.cat(feature_labels, dim=0).to(self.device)
+            outputs = model(x)
 
-        # Evaluate
-        total, top1, top5 = 0.0, 0.0, 0.0
-        for x, y in test_loader:
-            if isinstance(x, list): x = torch.stack(x)
-            x, y = x.to(self.device), y.to(self.device)
+            if self.training_mode == TrainingMode.SUPERVISED:
+                out = outputs['logits']
+                loss,_ = loss_fn(out, targets)
+
+            elif self.training_mode == TrainingMode.CONTRASTIVE:
+                out = outputs['embeddings']
+                # Recall@1 is the target in validation stage
+                loss = torch.tensor(0.0).to(self.device) # Placeholder
+
+            else:
+                raise NotImplementedError(f"Evaluation run not implemented for TrainingMode:{self.training_mode}")
             
-            feature = model(x)
-            feature = nn.functional.normalize(feature, dim=1)
-
-            pred_labels,_ = self.knn_predict(
-                feature, feature_bank, feature_labels, classes, knn_k, knn_t
-            )
-
-            total += y.size(0)
-            top1 += (pred_labels[:, 0] == y).float().sum().item()
-            top5 += (pred_labels[:, :5] == y.unsqueeze(dim=-1)).any(dim=-1).float().sum().item()
-        
-        return {"knn-top1": 100 * top1 / total, "knn-top5": 100 * top5 / total}
-    
-    @torch.no_grad()
-    def evaluate_full_diagnostics(self, model: nn.Module, dataloader: DataLoader, is_baseline: Bool = False) -> Dict[str, Any]:
-        logger.info(f"Executing full diagnostic for {self.space.name}...")
-
-        
-        logits, embs, labels = self._collect_results(model, dataloader)
-        num_classes = len(torch.unique(labels))
-        
-        if is_baseline:
-
-            # Logits to probabilities
-            probs = torch.softmax(logits, dim=1) # logits: [Batch,Classes]
-            # Logits to hard predictions
-            preds = torch.argmax(logits, dim=1)
-
-            labels_np = labels.cpu().numpy()
-            probs_np = probs.cpu().numpy()
-            preds_np = preds.cpu().numpy()          
             
-            # Compute Recall
-            # Backbones embeddings are used for recall calculation
-            res_body = self._recall_dict(embs, labels, return_dict=True)
-            recall_body = {f"body_{k}": v for k, v in res_body.items()} 
-            recall_head = {f"head_{k}": 0.0 for k, v in res_body.items()} # Placeholder for csv file
+            bs = x.size(0)
+            total_loss += loss.item() * bs
+            n_samples += bs
 
-            # Compute Mann-Whitney Test
-            stat_embs = embs.cpu().numpy()             
-            statistical_tests = self._perform_mann_whitney_tests(stat_embs, labels_np)
+            all_outputs.append(out)
+            all_targets.append(targets)
 
+        avg_loss = total_loss / n_samples
+        eval_metrics = {"eval/loss": avg_loss}
+        # concatenate
+        all_outputs = torch.cat(all_outputs)
+        all_targets = torch.cat(all_targets)
+        
 
+        if self.training_mode == TrainingMode.SUPERVISED:
+            sup_metrics = self._evaluate_supervised_batch(all_outputs, all_targets)
+            eval_metrics.update(sup_metrics)
         else:
-            # Prepare for kNN (Move to device)
-            embs_dev = embs.to(self.device)
-            labels_dev = labels.to(self.device)
+            cont_metrics = self._evaluate_contrastive_batch(all_outputs, all_targets)
+            eval_metrics.update(cont_metrics)
 
-            # Generate predictions via SpacekNN
-            pred_indices, knn_scores = self.knn_predict(
-                queries=embs_dev,
-                bank=embs_dev,
-                bank_labels=labels_dev,
+        return eval_metrics
+
+    def _evaluate_supervised_batch(self, logits, target)-> Dict[str, Any]:
+
+        probs = torch.softmax(logits, dim=1)
+        preds = torch.argmax(logits, dim=1)
+
+        y_true = target.cpu().numpy()
+        y_pred = preds.cpu().numpy()
+        y_prob = probs.cpu().numpy()
+
+        metrics = self._compute_per_class_metrics(y_true, y_pred)
+        metrics.update(self._compute_global_metrics(y_true, y_prob))
+
+        # Add raw data for WandB plotting
+        metrics["raw_y_true"] = y_true
+        metrics["raw_y_pred"] = y_pred
+        
+        return metrics
+
+    def _evaluate_contrastive_batch(self, embeddings, targets) -> Dict[str, Any]:
+        # num_classes = len(NineClassesLabel.class_ids()) # Not compatible with OCTMNIST 
+        unique_labels = torch.unique(targets)
+        num_classes = int(unique_labels.max().item() + 1)
+        
+        # print(f" [DEBUG]: Number of classes found in the evaluation stage: {num_classes}")
+
+        y_true = targets.cpu().numpy()
+
+        metrics = {}
+        
+        # Calculate accuracy for different K values
+        for k in self.k_list:
+            current_k = min(k,len(embeddings)-1)
+
+            if current_k < 1:
+                continue
+
+            # compare embeddigns against themselves
+            pred_indices, _ = self.knn_predict(
+                queries=embeddings.to(self.device),
+                bank=embeddings.to(self.device),
+                bank_labels=targets.to(self.device),
                 classes=num_classes,
-                knn_k=20,
+                knn_k=current_k,
                 knn_t=0.1,
                 space=self.space,
                 hyp_c=self.hyp_c,
-                is_self_comparison=True # is_self_comparison=True vital for using the same set for bank/query
+                is_self_comparison=True
             )
 
-            # Normalize scores to get valid probabilities for ROC AUC
-            knn_probs = knn_scores / (knn_scores.sum(dim=-1, keepdim=True) + 1e-8)
-            
-            # Prepare numpy arrays for sklearn metrics
-            probs_np = knn_probs.cpu().numpy()
-            preds_np = pred_indices[:, 0].cpu().numpy()
-            labels_np = labels.cpu().numpy()
-                  
-            # Compute Recall
-            res_head = self._recall_dict(logits, labels, return_dict=True)
-            recall_head = {f"head_{k}": v for k, v in res_head.items()}
+            # Top1 class prediction
+            top1_pred = pred_indices[:, 0].cpu().numpy()
+            metrics[f"eval/knn_acc@{k}"] = accuracy_score(y_true, top1_pred)
 
-            res_body = self._recall_dict(embs, labels, return_dict=True)
-            recall_body = {f"body_{k}": v for k, v in res_body.items()}
-        
-            # Compute Mann-Whitney Test
-            stat_embs = logits.cpu().numpy()             
-            statistical_tests = self._perform_mann_whitney_tests(stat_embs, labels_np)
+        # Include raw recall
+        recall_results = self._recall_dict(embeddings, targets, return_dict=True)
+        metrics.update({f"eval/{k}": v for k, v in recall_results.items()})
 
-        # Compute Metrics
-        class_stats = self._compute_per_class_metrics(labels_np, preds_np)
-        global_stats = self._compute_global_metrics(labels_np, probs_np)
-        per_class_roc = self._compute_per_class_roc_auc(labels_np, probs_np) 
-        
-        return {
-            **recall_head, 
-            **recall_body,
-            **per_class_roc,
-            **class_stats,
-            **global_stats,
-            **statistical_tests,
-            "raw": {"embs": embs, "labels": labels, "logits": logits}
-        }
+        return metrics
 
-    def _collect_results(self, model: nn.Module, dataloader: DataLoader) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Collect logits, embeddings, and labels."""
-        model.eval()
-        all_logits, all_embs, all_labels = [], [], []
-
-        for batch in dataloader:
-            x = batch["img"].to(self.device)
-            y = batch["label"]
-            
-            logits = model(x, skip_head=False)
-            embs = model(x, skip_head=True)
-
-            all_logits.append(logits.cpu())
-            all_embs.append(embs.cpu())
-            all_labels.append(y.cpu())
-
-        return torch.cat(all_logits), torch.cat(all_embs), torch.cat(all_labels)
-
-    @staticmethod
-    def _compute_per_class_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, np.ndarray]:
-        """Calculates granular metrics for each class."""
+    def _compute_per_class_metrics(self, y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, Any]:
         cm = confusion_matrix(y_true, y_pred, normalize="true")
-        
-        # Avoid division by zero for empty classes
-        per_class_acc = np.divide(cm.diagonal(), cm.sum(axis=1), 
-                                  out=np.zeros_like(cm.diagonal(), dtype=float), 
-                                  where=cm.sum(axis=1) != 0)
-        
-        mean_acc = (y_true == y_pred).mean()
         per_class_recall = recall_score(y_true, y_pred, average=None)
-        
+
         return {
-            "accuracy_per_class": per_class_acc,
-            "mean_accuracy": mean_acc,
-            "recall_per_class": per_class_recall,
-            "confusion_matrix": cm
+            "eval/accuracy": accuracy_score(y_true, y_pred),
+            "eval/f1_macro": f1_score(y_true, y_pred, average="macro"),
+            "eval/f1_weighted": f1_score(y_true, y_pred, average="weighted"),
+            "eval/recall_per_class": per_class_recall,
+            "eval/confusion_matrix": cm
         }
 
-    @staticmethod
-    def _compute_global_metrics(y_true: np.ndarray, y_probs: np.ndarray) -> Dict[str, float]:
-        """Calculates overall model performance metrics with label alignment."""
+    def _compute_global_metrics(self, y_true: np.ndarray, y_prob: np.ndarray) -> Dict[str, Any]:
         try:
-            # Filter classes to avoid the column mismatch
             present_classes = np.unique(y_true)
-            if len(present_classes) < 2:
-                return {"mean_roc_auc": 0.0}
+            auc = roc_auc_score(y_true, y_prob, multi_class="ovr", labels=present_classes)
+        except Exception:
+            auc = 0.0
+        return {"eval/auc": auc}
+    
+    def _recall_dict(self, x_emb: torch.Tensor, y_labels: torch.Tensor, return_dict: bool = False) -> Union[float, Dict[str, float]]:
+        x_emb = x_emb.to(self.device)
+        
+        # Compute Distance Matrix
+        if self.space == Space.HYPERBOLIC:
+            manifold = Lorentz(k=self.hyp_c)
+            # x_emb is [N, D+1]. dist requires [N, 1, D+1] vs [1, N, D+1] for pairwise
+            # Result is [N, N]. Negative because .topk(largest=True) expects similarity.
+            dist_m = -manifold.dist(x_emb.unsqueeze(1), x_emb.unsqueeze(0))
+
+        elif self.space == Space.SPHERICAL:
+            manifold = Sphere()
+            dist_m = -manifold.dist(x_emb.unsqueeze(1), x_emb.unsqueeze(0))
+
+        else: # Space.EUCLIDEAN
+            x_norm = nn.functional.normalize(x_emb, p=2, dim=1)
+            dist_m = torch.mm(x_norm, x_norm.t())
+
+        # Prevent self-matching (diagonal)
+        dist_m.fill_diagonal_(-float('inf'))
+        
+        # Retrieve Top-K indices
+        max_k = min(len(x_emb) - 1, max(self.k_list))
+        _, topk_indices = dist_m.topk(max_k, dim=1, largest=True)
+        
+        # Compute Recall@K
+        y_labels = y_labels.view(-1).cpu() 
+        topk_labels = y_labels[topk_indices.cpu()] # [N, max_k]
+        
+        recall_results = {}
+        for k in self.k_list:
+            actual_k = min(k, topk_labels.size(1))
+            if actual_k <= max_k:
+                # Sliced neighbors: [N, actual_k]
+                current_topk = topk_labels[:, :actual_k]
+                
+                # Ground truth labels expanded to match neighbors: [N, actual_k]
+                gt_expanded = y_labels.view(-1, 1).expand(-1, actual_k)
+                
+                # Check for matches along the neighbor dimension
+                correct = (gt_expanded == current_topk).any(dim=1)
+                recall_results[f"recall@{k}"] = correct.float().mean().item()
+
+        return recall_results if return_dict else recall_results.get("recall@1", 0.0)
+    
+    @staticmethod
+    def knn_predict(
+        queries: torch.Tensor, 
+        bank: torch.Tensor, 
+        bank_labels: torch.Tensor, 
+        classes: int, 
+        knn_k: int, 
+        knn_t: float, 
+        space: Space, 
+        hyp_c: float = 1.0, 
+        is_self_comparison: bool = True,
+        chunk_size: int = 512
+        ):
+
+        num_queries = queries.size(0)
+        max_label = bank_labels.max().item()
+        actual_num_classes = max(classes, int(max_label + 1))
+        
+        # Accumulate scores for each chunk
+        all_pred_scores = []
+
+        # Manifold initialization
+        if space == Space.HYPERBOLIC:
+            manifold = PoincareBall(c=hyp_c)
+
+        # Process in chunks to avoid OOM
+        for i in range(0, num_queries, chunk_size):
+            q_chunk = queries[i : i + chunk_size]
             
-            m_roc = roc_auc_score(
-                y_true, 
-                y_probs, 
-                multi_class='ovr', 
-                average='macro',
-                labels=present_classes 
-            )
-        except Exception as e:
-            logger.warning(f"ROC calculation skipped: {e}")
-            m_roc = 0.0
+            # Compute Similarity Matrix
+            if space == Space.HYPERBOLIC:
+                dist = manifold.dist(q_chunk.unsqueeze(1), bank.unsqueeze(0))
+                sim_matrix = -dist 
+
+            elif space == Space.SPHERICAL:
+                # Spherical Similarity = Cosine Similarity on Unit Sphere
+                q_norm = nn.functional.normalize(q_chunk, p=2, dim=1)
+                b_norm = nn.functional.normalize(bank, p=2, dim=1)
+                sim_matrix = torch.mm(q_norm, b_norm.t())
+            else:  # Space.EUCLIDEAN
+                # Standard Euclidean uses dot product or negative L2
+                sim_matrix = torch.mm(q_norm, b_norm.t())
+
+            # Mask Diagonal (only if chunk overlaps with bank indices)
+            if is_self_comparison:
+                for j in range(q_chunk.size(0)):
+                    global_idx = i + j
+                    if global_idx < sim_matrix.size(1):
+                        sim_matrix[j, global_idx] = -float('inf')
+
+            # Get Top-K
+            sim_weight, sim_indices = sim_matrix.topk(k=min(knn_k, sim_matrix.size(1)), dim=-1, largest=True)
             
-        return {"mean_roc_auc": m_roc}
+            # Neighbor Voting
+            bank_labels_expanded = bank_labels.view(1, -1).expand(q_chunk.size(0), -1)
+            sim_labels = torch.gather(bank_labels_expanded, dim=-1, index=sim_indices)
+
+            sim_weight = (sim_weight / knn_t).exp()
+
+            # One-hot encoding for the chunk
+            one_hot_label = torch.zeros(q_chunk.size(0) * sim_indices.size(1), actual_num_classes, device=queries.device)
+            one_hot_label = one_hot_label.scatter(dim=-1, index=sim_labels.view(-1, 1), value=1.0)
+            
+            weighted_votes = one_hot_label.view(q_chunk.size(0), -1, actual_num_classes) * sim_weight.unsqueeze(dim=-1)
+            chunk_pred_scores = torch.sum(weighted_votes, dim=1)
+            
+            all_pred_scores.append(chunk_pred_scores)
+
+        # Combine all chunk scores
+        pred_scores = torch.cat(all_pred_scores, dim=0)
+        
+        return pred_scores.argsort(dim=-1, descending=True), pred_scores
 
     @staticmethod
-    def _perform_mann_whitney_tests(embs: np.ndarray, labels: np.ndarray) -> Dict[str, Dict[str, float]]:
-        """
-        Performs Mann-Whitney U tests to determine if intra-class embedding 
-        magnitudes differ significantly from inter-class magnitudes.
-        """
+    def _perform_mann_whitney_tests(embs: np.ndarray, labels: np.ndarray) -> Dict[str, Any]:
         unique_classes = np.unique(labels)
+        norms = np.linalg.norm(embs, axis=1)
         results = {}
         
-        # Pre-calculate norms for efficiency
-        norms = np.linalg.norm(embs, axis=1)
-        
         for c in unique_classes:
-            pos_mask = (labels == c)
-            pos_norms = norms[pos_mask]
-            neg_norms = norms[~pos_mask]
-            
+            pos_norms = norms[labels == c]
+            neg_norms = norms[labels != c]
             if len(pos_norms) > 0 and len(neg_norms) > 0:
-                u_stat, p_val = stats.mannwhitneyu(pos_norms, neg_norms, alternative='two-sided')
-                results[f"class_{c}"] = {
-                    "u_statistic": float(u_stat), 
-                    "p_value": float(p_val)
-                }
-            
-        return {"statistical_tests": results}
-
-    @staticmethod
-    def _compute_per_class_roc_auc(y_true: np.ndarray, y_probs: np.ndarray) -> Dict[str, float]:
-        """
-        Calculates ROC AUC for each class using a One-vs-Rest (OvR) approach.
-        """
-        unique_classes = np.unique(y_true)
-        roc_auc_per_class = {}
-
-        for i, class_label in enumerate(unique_classes):
-            # Create binary labels: 1= current class, 0=rest
-            binary_labels = (y_true == class_label).astype(int)
-            
-            # Extract probabilities for the current class column
-            class_probs = y_probs[:, i] # Assume sorted order
-            
-            try:
-                score = roc_auc_score(binary_labels, class_probs)
-                roc_auc_per_class[f"roc_auc_class_{class_label}"] = float(score)
-            except ValueError:
-                # Occurs if a class has no samples in the current batch/split
-                roc_auc_per_class[f"roc_auc_class_{class_label}"] = 0.0
-                
-        return roc_auc_per_class
-    
-    def save_baseline_metrics(self, results: Dict[str, Any], path: str | Path):
-        """
-        Extracts the confusion matrix from results, normalizes it, and saves it.
-        Only performs the save if the current space is EUCLIDEAN.
-        """
-        if self.space != Space.EUCLIDEAN:
-            logger.info(f"Skipping baseline save: Current space is {self.space.name}, not EUCLIDEAN.")
-            return
-
-        if "confusion_matrix" not in results:
-            logger.error("Confusion matrix not found in results dictionary.")
-            return
-
-        cm = results["confusion_matrix"]
-
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        
-        np.save(path, cm)
-        logger.success(f"Successfully saved normalized Euclidean baseline to {path}")
+                _, p_val = stats.mannwhitneyu(pos_norms, neg_norms, alternative='two-sided')
+                results[f"eval/stat_p_class_{c}"] = float(p_val)
+        return results

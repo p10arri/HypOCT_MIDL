@@ -1,0 +1,156 @@
+import torch
+import torch.nn as nn
+from loguru import logger
+
+from src.model.transformer import Transformer
+from src.model.projector import Projector
+from src.utils.enums import Space
+
+class GeometricModel(nn.Module):
+    """
+    A  wrapper that connects the Transformer to a Geometric Projector head.
+    """
+    def __init__(self, backbone: nn.Module, head: nn.Module):
+        super().__init__()
+        self.backbone = backbone
+        self.head = head
+
+    def forward(self, x: torch.Tensor):
+        features = self.backbone(x)
+        output_dict = self.head(features)
+        return output_dict
+
+def build_model(cfg, num_classes: int) -> nn.Module:
+    # Initialize Backbone
+    backbone = Transformer(
+        encoder_version=cfg.model.encoder_version, 
+        pretrained=cfg.model.pretrained,
+    )
+
+    # Initialize Geometric Head
+    input_dim = backbone.num_features
+
+    head = Projector(
+        space=Space(cfg.space.name),
+        embed_dim=input_dim,
+        num_classes=num_classes,
+        curvature=cfg.space.get("curvature", 1.0),
+        clip_r=cfg.space.get("clip_radius", 2.3)
+    )
+
+    # 4. Assemble the final model
+    model = GeometricModel(backbone, head)
+    return model
+
+
+
+if __name__ == "__main__":
+    import torch.optim as optim
+    from types import SimpleNamespace
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    num_classes = 9
+    batch_size = 2
+    logger.info(f"Running Geometric Model Tests on: {device}")
+
+    spaces_to_test = [Space.EUCLIDEAN, Space.SPHERICAL, Space.HYPERBOLIC]
+
+    for space_type in spaces_to_test:
+        logger.info(f"\n" + "="*70)
+        logger.info(f"TESTING GEOMETRIC SPACE: {space_type.name}")
+        logger.info("="*70)
+
+        # Mock Configuration
+        # SimpleNamespace for dot-notation access (cfg.model.xxx)
+        space_dict = {
+            'name': space_type.name.lower(),
+            'curvature': 1.0,
+            'clip_radius': 2.3
+        }
+        
+        cfg = SimpleNamespace(
+            model=SimpleNamespace(
+                encoder_version='vit_tiny_patch16_224', 
+                pretrained=False,
+                embed_dim=192,
+                patch_size=16,
+                depth=2,
+                num_heads=3,
+                mlp_ratio=4.0,
+                qkv_bias=True,
+                drop_rate=0.1,
+                attn_drop_rate=0.0,
+                drop_path_rate=0.1,
+                dropout=0.1,
+                skip_class_head=True
+            ),
+            # This allows both cfg.space.name AND cfg.space.get(...)
+            space=SimpleNamespace(
+                **space_dict,
+                get=lambda key, default, d=space_dict: d.get(key, default)
+            )
+        )
+
+        try:
+
+            model = build_model(cfg, num_classes).to(device)
+            
+            optimizer = optim.Adam(model.parameters(), lr=1e-4)
+            criterion = nn.CrossEntropyLoss()
+
+            # Dummy Data Generation ---
+            images = torch.randn(batch_size, 3, 224, 224).to(device)
+            labels = torch.randint(0, num_classes, (batch_size,)).to(device)
+
+            model.train()
+            optimizer.zero_grad()
+            
+            output = model(images)
+            
+            # Check dictionary keys
+            required_keys = ["logits", "embeddings", "centroids"]
+            for key in required_keys:
+                if key not in output:
+                    raise KeyError(f"Projector output missing key: {key}")
+
+            logits = output["logits"]
+            embeddings = output["embeddings"]
+            
+            loss = criterion(logits, labels)
+            loss.backward()
+            
+            # Verify that gradients traveled through the Head into the Backbone
+            backbone_param = next(model.backbone.parameters())
+            if backbone_param.grad is not None:
+                grad_norm = backbone_param.grad.norm().item()
+                logger.success(f"[{space_type.name}] Gradients Flowing. Norm: {grad_norm:.6f}")
+            else:
+                logger.error(f"[{space_type.name}] GRADIENT DISCONNECT: Backbone received no gradients!")
+
+            # Geometric Sanity Checks
+            model.eval()
+            with torch.no_grad():
+                eval_out = model(images)
+                emb = eval_out["embeddings"]
+                
+                if space_type == Space.SPHERICAL:
+                    # Check if embeddings are on unit sphere (norm should be ~1.0)
+                    mean_norm = torch.norm(emb, p=2, dim=-1).mean().item()
+                    logger.info(f"Spherical Check: Mean L2 Norm = {mean_norm:.4f}")
+                
+                elif space_type == Space.HYPERBOLIC:
+                    # Check if embeddings are inside the Poincare Ball (norm < 1.0)
+                    max_norm = torch.norm(emb, p=2, dim=-1).max().item()
+                    logger.info(f"Hyperbolic Check: Max Ball Norm = {max_norm:.4f} (Valid if < 1.0)")
+
+            optimizer.step()
+            logger.info(f"Test for {space_type.name} passed successfully.")
+
+        except Exception as e:
+            logger.error(f"Test failed for {space_type.name}: {str(e)}")
+            import traceback
+            traceback.print_exc()
+
+    logger.info("\n" + "="*70)
+    logger.success("ALL GEOMETRIC SPACE TESTS COMPLETED")
+    logger.info("="*70)

@@ -1,5 +1,4 @@
 # Euclidean space config
 name: euclidean
-curvature: 0.0
 thau: 0.1
-training_mode: "classification"
+clip_radius: 1.0
