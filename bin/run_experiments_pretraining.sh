@@ -19,7 +19,6 @@ WEIGHTDECAY=("0" "1e-4" "1e-2")
 # SPACES=("euclidean" "spherical" "hyperbolic")
 # AUGMENTATIONS=("normal" "heavy" "oct_normal")
 # MODES=("supervised" "contrastive")
-# SKIP_HEADS=("False" "True")
 
 
 for SPACE in "${SPACES[@]}"; do

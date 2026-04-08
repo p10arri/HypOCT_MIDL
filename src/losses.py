@@ -4,14 +4,12 @@ import torch.nn.functional as F
 from typing import Dict, Tuple, Optional
 from loguru import logger
 
-from geoopt.manifolds.lorentz import Lorentz
-from geoopt.manifolds.sphere import Sphere
+from geoopt.manifolds import PoincareBall
 
 from src.utils.enums import TrainingMode, Space
 
 def get_loss(cfg, training_mode: TrainingMode) -> nn.Module:
     space = Space(cfg.space.name)
-
     thau = getattr(cfg.space, "thau", 0.1)
     curvature = getattr(cfg.space, "curvature", 0.0)
 
@@ -38,15 +36,13 @@ class PairwiseCELoss(nn.Module):
         self.thau = thau
         
         if self.space == Space.HYPERBOLIC:
-            self.manifold = Lorentz(k=curvature)
-        elif self.space == Space.SPHERICAL:
-            self.manifold = Sphere()
+            self.manifold = PoincareBall(c=curvature)
         else:
             self.manifold = None
 
     def _get_similarity_matrix(self, x: torch.Tensor, y: torch.Tensor):
-        if self.space == Space.HYPERBOLIC or self.space == Space.SPHERICAL:
-            # For non-Euclidean, negative distance as a proxy for similarity
+        if self.manifold:
+            # For Hyperbolic, negative distance as a proxy for similarity
             # unsqueeze(1) and unsqueeze(0) creates the pairwise distance matrix [B, B]
             dist = self.manifold.dist(x.unsqueeze(1), y.unsqueeze(0))
             return -dist 
@@ -99,9 +95,7 @@ class ProjectorSimSiamLoss(nn.Module):
         self.thau = thau
         
         if self.space == Space.HYPERBOLIC:
-            self.manifold = Lorentz(k=curvature)
-        elif self.space == Space.SPHERICAL:
-            self.manifold = Sphere()
+            self.manifold = PoincareBall(c=curvature)
         else:
             self.manifold = None
 
