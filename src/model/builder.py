@@ -21,13 +21,11 @@ class GeometricModel(nn.Module):
         return output_dict
 
 def build_model(cfg, num_classes: int) -> nn.Module:
-    # Initialize Backbone
     backbone = Transformer(
         encoder_version=cfg.model.encoder_version, 
         pretrained=cfg.model.pretrained,
     )
 
-    # Initialize Geometric Head
     input_dim = backbone.num_features
 
     head = Projector(
@@ -38,7 +36,6 @@ def build_model(cfg, num_classes: int) -> nn.Module:
         clip_r=cfg.space.get("clip_radius", 2.3)
     )
 
-    # 4. Assemble the final model
     model = GeometricModel(backbone, head)
     return model
 

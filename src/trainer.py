@@ -40,7 +40,6 @@ class Trainer:
                 eval_loader: DataLoader,               
                 optimizer: Optimizer = None,
                 scheduler: Optional[_LRScheduler] = None,
-                stage_name: str= ""
                 ):
 
         self.cfg = cfg
@@ -48,6 +47,7 @@ class Trainer:
         self.device = self._setup_device()
         
         self.training_mode = TrainingMode(cfg.training_mode)
+        self.training_stage = cfg.stage_name
         self.space = Space(cfg.space.name)
         self.curvature = OmegaConf.select(cfg, "space.curvature", default=0.0)
 
@@ -61,9 +61,11 @@ class Trainer:
 
         self.evaluator = Evaluator(
             device=self.device, 
+            space = self.space,
             training_mode=self.training_mode,
-            hyp_c=self.cfg.space.curvature,
-            k_list = cfg.get("evaluator.k_list", [1, 2, 4, 8, 16, 32]))
+            hyp_c=self.curvature,
+            k_list=cfg.get("eval_k_list", [1, 2, 4, 8, 16, 32])
+        )
 
  
         # Training state
@@ -78,11 +80,7 @@ class Trainer:
         # Paths
         self.resume_from = cfg.trainer.resume_from
         base_path = Path(cfg.model_path)
-        if stage_name:
-            self.cfg.wandb.run_name = self.cfg.wandb.run_name + f"_{stage_name}"
-            self.model_save_path = base_path / stage_name
-        else:
-            self.model_save_path = base_path
+        self.model_save_path = base_path
         
         self.model_save_path.mkdir(parents=True, exist_ok=True)
 
@@ -280,8 +278,10 @@ class Trainer:
         # Supervised -> ROC AUC | Contrastive -> Recall@1
         if self.training_mode == TrainingMode.SUPERVISED:
             score = eval_metrics.get("eval/roc_auc", 0.0)
+            metric_name = "ROC AUC"
         else:
             score = eval_metrics.get("eval/recall@1", 0.0)
+            metric_name = "RECALL@1"
     
 
         # wandb log
@@ -305,7 +305,7 @@ class Trainer:
 
             wandb.log(wandb_logs)
 
-        logger.info(f"Epoch {self.current_epoch} | Eval Score ({self.training_mode.name}): {score:.4f}")
+        logger.info(f"Epoch {self.current_epoch} | Eval Score ({self.training_mode.name}) {metric_name}= {score:.4f}")
         is_best = self.save_checkpoint(score)
         
         # Ensure model returns to training mode
@@ -393,7 +393,7 @@ class Trainer:
    
     def toggle_backbone_freeze(self, freeze: bool):
         """
-        If freeze is True: Everything is trainable EXCEPT the classification head.
+        If freeze is True: Everything is trainable EXCEPT the head.
         If freeze is False: Everything (including the head) is trainable.
         """
         # Freeze everything
@@ -401,11 +401,9 @@ class Trainer:
             param.requires_grad = False
             
         if freeze:
-            # Freeze ONLY the classification head
-            # Assuming self.model.model.head is the Classification/Head
-            for param in self.model.model.head.parameters():
+            # Unfreeze ONLY the classification head
+            for param in self.model.head.parameters():
                 param.requires_grad = True
-                
             logger.info("MODE: Linear Evaluation. Backbone is FROZEN. Training ONLY the Head.")
         else:
             # Everything is trainable
@@ -421,13 +419,48 @@ class Trainer:
         
     def fit(self, num_epochs: int):
         """Standard end-to-end training."""
-        logger.info(f">>> STARTING STANDARD TRAINING")
-        self.training_stage = "end2end_training"
-        
+        logger.info(f">>> STARTING STANDARD TRAINING")        
         # Ensure all parameters are trainable
         for param in self.model.parameters():
             param.requires_grad = True
             
         self.train(num_epochs)
+        if self.wandb:
+            wandb.finish()
+
+    def linear_eval(self, pretrained_path: Union[str, Path], num_epochs:int):
+        """Linear Evaluation"""
+        logger.info(f">>> STARTING LINEAR EVALUATION | Source: {pretrained_path}")        
+
+        # Load Weights
+        pretrained_path = Path(pretrained_path)
+        if not pretrained_path.exists():
+            raise FileNotFoundError(f"Pretrained weights not found at: {pretrained_path}")
+        checkpoint = torch.load(pretrained_path, map_location=self.device)
+
+        # Filter: keeps 9-class head (centroids) randomized
+        backbone_state = {
+            k: v for k, v in checkpoint['model_state_dict'].items() 
+            if k.startswith('backbone')
+        }
+
+        # Load into model with strict=False to ignore the 'head' mismatch
+        incompatible = self.model.load_state_dict(backbone_state, strict=False)
+        logger.info(f"Successfully loaded backbone. {len(backbone_state)} tensors restored.")
+        logger.debug(f"Head status: {incompatible.missing_keys}")
+
+        # Freeze the backbone
+        self.toggle_backbone_freeze(freeze=True)
+        
+        # Optimizer only tracks the head
+        trainable_params = [p for p in self.model.parameters() if p.requires_grad]
+        self.optimizer = torch.optim.AdamW(
+            trainable_params, 
+            lr=self.cfg.optimizer.lr, 
+            weight_decay=self.cfg.optimizer.weight_decay
+        )
+        
+        self.train(num_epochs)
+        
         if self.wandb:
             wandb.finish()

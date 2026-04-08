@@ -5,6 +5,8 @@ from typing import Dict, Any, List, Tuple, Union
 from torch.utils.data import DataLoader
 from scipy import stats
 
+from loguru import logger
+from pathlib import Path
 from sklearn.metrics import accuracy_score, f1_score, roc_auc_score, recall_score, roc_auc_score, confusion_matrix
 from src.utils.enums import Space, TrainingMode, NineClassesLabel
 
@@ -41,6 +43,9 @@ class Evaluator:
             else:
                 x = batch["img"]
                 targets = batch["label"]
+
+            if isinstance(x, list):
+                x = x[0] # only use the first view
 
             x = x.to(self.device)
             targets = targets.to(self.device)
@@ -142,43 +147,46 @@ class Evaluator:
 
         return metrics
 
-    def _compute_per_class_metrics(self, y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, Any]:
+    def _compute_per_class_metrics(self, y_true: np.ndarray, y_pred: np.ndarray, prefix:str = "eval/") -> Dict[str, Any]:
         cm = confusion_matrix(y_true, y_pred, normalize="true")
         per_class_recall = recall_score(y_true, y_pred, average=None)
 
         return {
-            "eval/accuracy": accuracy_score(y_true, y_pred),
-            "eval/f1_macro": f1_score(y_true, y_pred, average="macro"),
-            "eval/f1_weighted": f1_score(y_true, y_pred, average="weighted"),
-            "eval/recall_per_class": per_class_recall,
-            "eval/confusion_matrix": cm
+            f"{prefix}accuracy": accuracy_score(y_true, y_pred),
+            f"{prefix}f1_macro": f1_score(y_true, y_pred, average="macro"),
+            f"{prefix}f1_weighted": f1_score(y_true, y_pred, average="weighted"),
+            f"{prefix}recall_per_class": per_class_recall,
+            f"{prefix}confusion_matrix": cm
         }
 
-    def _compute_global_metrics(self, y_true: np.ndarray, y_prob: np.ndarray) -> Dict[str, Any]:
+    def _compute_global_metrics(self, y_true: np.ndarray, y_prob: np.ndarray, prefix: str = "eval/") -> Dict[str, Any]:
         try:
-            present_classes = np.unique(y_true)
-            auc = roc_auc_score(y_true, y_prob, multi_class="ovr", labels=present_classes)
-        except Exception:
+            if len(np.unique(y_true)) < 2: # fast_dev_run mode
+                return {"eval/roc_auc": 0.5}
+
+            # Use all possible classes instead what it is present
+            present_classes = np.arange(y_prob.shape[1]) 
+            auc = roc_auc_score(y_true, y_prob, multi_class="ovr", labels=present_classes, average='macro')
+        except Exception as e:
+            logger.warning(f"AUC Calculation failed: {e}")
             auc = 0.0
-        return {"eval/auc": auc}
+        return {f"{prefix}roc_auc": auc}
     
     def _recall_dict(self, x_emb: torch.Tensor, y_labels: torch.Tensor, return_dict: bool = False) -> Union[float, Dict[str, float]]:
         x_emb = x_emb.to(self.device)
         
         # Compute Distance Matrix
         if self.space == Space.HYPERBOLIC:
-            manifold = Lorentz(k=self.hyp_c)
-            # x_emb is [N, D+1]. dist requires [N, 1, D+1] vs [1, N, D+1] for pairwise
+            manifold = PoincareBall(c=self.hyp_c)
             # Result is [N, N]. Negative because .topk(largest=True) expects similarity.
             dist_m = -manifold.dist(x_emb.unsqueeze(1), x_emb.unsqueeze(0))
 
         elif self.space == Space.SPHERICAL:
-            manifold = Sphere()
-            dist_m = -manifold.dist(x_emb.unsqueeze(1), x_emb.unsqueeze(0))
-
-        else: # Space.EUCLIDEAN
             x_norm = nn.functional.normalize(x_emb, p=2, dim=1)
             dist_m = torch.mm(x_norm, x_norm.t())
+
+        else: # Space.EUCLIDEAN
+            dist_m = torch.mm(x_emb, x_emb.t())
 
         # Prevent self-matching (diagonal)
         dist_m.fill_diagonal_(-float('inf'))
@@ -247,8 +255,8 @@ class Evaluator:
                 b_norm = nn.functional.normalize(bank, p=2, dim=1)
                 sim_matrix = torch.mm(q_norm, b_norm.t())
             else:  # Space.EUCLIDEAN
-                # Standard Euclidean uses dot product or negative L2
-                sim_matrix = torch.mm(q_norm, b_norm.t())
+                # Standard Euclidean uses dot product
+                sim_matrix = torch.mm(q_chunk, bank.t())
 
             # Mask Diagonal (only if chunk overlaps with bank indices)
             if is_self_comparison:
@@ -293,3 +301,110 @@ class Evaluator:
                 _, p_val = stats.mannwhitneyu(pos_norms, neg_norms, alternative='two-sided')
                 results[f"eval/stat_p_class_{c}"] = float(p_val)
         return results
+    
+    ## -----  FUNCTIONS FOR EVALUATING TEST DATASET -----
+    @torch.no_grad()
+    def evaluate_full_diagnostics(self, model: nn.Module, dataloader: DataLoader, is_baseline: bool = False) -> Dict[str, Any]:
+        logger.info(f"Executing full diagnostic for {self.space.name}...")
+
+        logits, embs, labels = self._collect_results(model, dataloader)
+        num_classes = int(torch.unique(labels).max().item() + 1)
+        labels_np = labels.cpu().numpy()
+        
+        if is_baseline:
+            # Baseline logic: Use Softmax of logits for probabilities
+            probs = torch.softmax(logits, dim=1)
+            preds = torch.argmax(logits, dim=1)
+
+            probs_np = probs.cpu().numpy()
+            preds_np = preds.cpu().numpy()          
+            
+            res_body = self._recall_dict(embs, labels, return_dict=True)
+            recall_body = {f"body_{k}": v for k, v in res_body.items()} 
+            res_head = self._recall_dict(logits, labels, return_dict=True)
+            recall_head = {f"head_{k}": v for k,v in res_head.items()} 
+
+            statistical_tests = self._perform_mann_whitney_tests(embs.cpu().numpy(), labels_np)
+        else:
+            # Contrastive logic: Use kNN for probabilities and predictions
+            embs_dev = embs.to(self.device)
+            labels_dev = labels.to(self.device)
+
+            pred_indices, knn_scores = self.knn_predict(
+                queries=embs_dev,
+                bank=embs_dev,
+                bank_labels=labels_dev,
+                classes=num_classes,
+                knn_k=20,
+                knn_t=0.1,
+                space=self.space,
+                hyp_c=self.hyp_c,
+                is_self_comparison=True 
+            )
+
+            # Normalize scores to get probabilities for ROC AUC
+            knn_probs = knn_scores / (knn_scores.sum(dim=-1, keepdim=True) + 1e-8)
+            
+            probs_np = knn_probs.cpu().numpy()
+            preds_np = pred_indices[:, 0].cpu().numpy()
+                  
+            res_head = self._recall_dict(logits, labels, return_dict=True)
+            recall_head = {f"head_{k}": v for k, v in res_head.items()}
+
+            res_body = self._recall_dict(embs, labels, return_dict=True)
+            recall_body = {f"body_{k}": v for k, v in res_body.items()}
+        
+            statistical_tests = self._perform_mann_whitney_tests(logits.cpu().numpy(), labels_np)
+
+        class_stats = self._compute_per_class_metrics(labels_np, preds_np, prefix="")
+        global_stats = self._compute_global_metrics(labels_np, probs_np, prefix="")
+        return {
+            **recall_head, 
+            **recall_body,
+            **global_stats,
+            **class_stats,
+            **statistical_tests,
+            "raw": {"embs": embs, "labels": labels, "logits": logits}
+        }
+    
+    def _collect_results(self, model: nn.Module, dataloader: DataLoader) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        model.eval()
+        all_logits, all_embs, all_targets = [], [], []
+
+        for batch in dataloader:
+            # Unpack batch
+            if isinstance(batch, (list, tuple)):
+                x, targets = batch[0], batch[1]
+            else:
+                x = batch["img"]
+                targets = batch["label"]
+
+            if isinstance(x, list): x = x[0]
+            
+            outputs = model(x)
+            all_logits.append(outputs['logits'].cpu())
+            all_embs.append(outputs['embeddings'].cpu())
+            all_targets.append(targets.cpu())
+
+        return torch.cat(all_logits), torch.cat(all_embs), torch.cat(all_targets)
+    
+    def save_baseline_metrics(self, results: Dict[str, Any], path: str | Path):
+        """
+        Extracts the confusion matrix from results, normalizes it, and saves it.
+        Only performs the save if the current space is EUCLIDEAN.
+        """
+        if self.space != Space.EUCLIDEAN:
+            logger.info(f"Skipping baseline save: Current space is {self.space.name}, not EUCLIDEAN.")
+            return
+
+        if "confusion_matrix" not in results:
+            logger.error("Confusion matrix not found in results dictionary.")
+            return
+
+        cm = results["confusion_matrix"]
+
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        
+        np.save(path, cm)
+        logger.success(f"Successfully saved normalized Euclidean baseline to {path}")

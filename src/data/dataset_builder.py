@@ -243,3 +243,33 @@ class NineClassesDatasetLoader:
         )
 
         return train_loader, val_loader, test_loader
+    
+    def build_stratified_subsets(self, samples_per_class: int = 2):
+        """
+        Creates stratified subsets for fast development.
+        Ensures every class in NineClassesLabel is present in both train and val.
+        """
+        if self.train_dataset is None:
+            self.build_datasets()
+
+        def get_strat_indices(df: pd.DataFrame):
+            strat_indices = []
+            # Get stratified indixes
+            for class_id in NineClassesLabel.class_ids():
+                class_rows = df[df["label_int"] == class_id]
+                if len(class_rows) > 0:
+                    selected = class_rows.index[:min(len(class_rows), samples_per_class)] # Positional index
+                    strat_indices.extend(df.index.get_indexer(selected).tolist())
+                else:
+                    print(f"Warning: Class {class_id} ({NineClassesLabel(class_id).name}) missing from split.")
+            
+            return strat_indices
+        
+        train_strat_idx = get_strat_indices(self.train_dataset.data)
+        val_strat_idx = get_strat_indices(self.val_dataset.data)
+
+        # Create Subsets
+        self.train_dataset = torch.utils.data.Subset(self.train_dataset, train_strat_idx)
+        self.val_dataset = torch.utils.data.Subset(self.val_dataset, val_strat_idx)
+
+        return self.train_dataset, self.val_dataset

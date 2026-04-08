@@ -8,6 +8,28 @@ from loguru import logger
 
 from src.utils.enums import TrainingMode, NineClassesLabel, Space
 
+def extract_raw_labels(ds):
+        # Handle Subsets (Recursive)
+        if isinstance(ds, torch.utils.data.Subset):
+            full_labels = extract_raw_labels(ds.dataset)
+            return full_labels[ds.indices]
+        
+        #  OCTMNIST
+        if hasattr(ds, 'labels'):
+            # Labels are (N, 1), flatten to (N,)
+            return np.array(ds.labels).flatten()
+            
+        # Standard ImageFolder / Custom with get_labels()
+        if hasattr(ds, 'get_labels'):
+            return np.array(ds.get_labels())
+            
+        # Standard Torchvision datasets
+        if hasattr(ds, 'targets'):
+            return np.array(ds.targets)
+            
+        raise AttributeError(f"Dataset of type {type(ds)} has no recognizable label attribute (.labels, .targets, or .get_labels())")
+
+ 
 def get_labels_to_indices(labels: Sequence) -> Dict[Any, np.ndarray]:
     """Maps each unique label to an array of indices for that label."""
     if torch.is_tensor(labels):
@@ -38,6 +60,7 @@ class BaseHypSampler(Sampler):
 class AllClassesKSampler(BaseHypSampler):
     """
     Every batch contains all P classes with K images per class.
+    Effective batch_size = len(all_classes) * k_per_class.
     """
     def __init__(self, labels: Sequence, k_per_class: int, batches_per_epoch: Optional[int] = None, seed: int = 0):
         super().__init__(labels, seed)
@@ -85,8 +108,8 @@ class UniqueSubsetSampler(BaseHypSampler):
             idxs = self.labels_to_indices[cls]
             all_indices.extend(self._safe_random_choice(idxs, self.m_per_class, rng))
             
-        # return iter(all_indices)
-        return len(self.all_classes) * self.m_per_class
+        return iter(all_indices)
+
 
 class SamplerFactory:
     
@@ -100,17 +123,20 @@ class SamplerFactory:
         training_mode = TrainingMode(cfg.training_mode)
 
         if training_mode == TrainingMode.CONTRASTIVE:
-            logger.info(f"Assigning AllClassesKSampler for {TrainingMode.name} mode")
+            logger.info(f"Assigning AllClassesKSampler for {training_mode.name} mode")
             
-            num_classes = NineClassesLabel.num_classes()
-            # Ensure at least 1 image per class in a batch
-            k_val = max(1, cfg.data.batch_size // num_classes)
+            k_val = cfg.data.sampling.m_per_class
+            labels = extract_raw_labels(dataset)
             
             batch_sampler = AllClassesKSampler(
-                labels=dataset.get_labels(), 
+                labels=labels, 
                 k_per_class=k_val, 
                 seed=cfg.seed
             )
+            # Log the effective batch size to avoid OOM surprises
+            effective_bs = batch_sampler.batch_size
+            if effective_bs != cfg.data.batch_size:
+                logger.warning(f"Sampler overriding config batch_size! New batch_size: {effective_bs} ({len(batch_sampler.all_classes)} classes found in dataset * {k_val} per class)")
 
         else:
             # Standard SUPERVISED Euclidean training
@@ -118,4 +144,3 @@ class SamplerFactory:
             return None, None
 
         return sampler, batch_sampler
-    

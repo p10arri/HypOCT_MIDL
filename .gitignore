@@ -6,10 +6,19 @@ OPTIMA/processed/nineclasses/train/
 wandb/
 
 # Ignore hydra configs and models
-results/**/.hydra/hydra.yaml
-results/**/.hydra/overrides.yaml
-results/**/models/
-results/**/main.log
+# results/**/**/.hydra/hydra.yaml
+# results/**/**/.hydra/overrides.yaml
+# results/**/**/models/
+# results/**/**/main.log
+
+# Ignore all experiments results
+results/**/*
+
+# Allow test results
+!results/plots/
+!results/evaluation_summary.csv
+
+
 
 
 
