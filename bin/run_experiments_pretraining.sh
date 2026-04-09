@@ -9,7 +9,7 @@ echo "🚀 Starting Experiment Suite..."
 
 # Configurations
 SPACES=("euclidean")
-AUGMENTATIONS=("heavy")
+AUGMENTATIONS=("oct_heavy")
 MODES=("contrastive")
 
 LEARNINGRATE=("1e-2" "1e-3" "1e-4")
@@ -17,7 +17,7 @@ WEIGHTDECAY=("0" "1e-4" "1e-2")
 
 # ---- All combinations ----
 # SPACES=("euclidean" "spherical" "hyperbolic")
-# AUGMENTATIONS=("normal" "heavy" "oct_normal")
+# AUGMENTATIONS=("normal" "heavy" "oct_normal" "oct_heavy")
 # MODES=("supervised" "contrastive")
 
 
@@ -35,8 +35,8 @@ for SPACE in "${SPACES[@]}"; do
                     # Parameters
                     CMD="python main.py \
                         experiment=$EXP_NAME \
-                        ++fast_dev_run=False \
-                        ++wandb.mode=online \
+                        ++fast_dev_run=True \
+                        ++wandb.mode=disabled \
                         space=$SPACE \
                         augmentations=$AUG \
                         training_mode=$MODE \

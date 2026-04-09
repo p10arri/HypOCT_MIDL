@@ -1,7 +1,7 @@
 defaults:
   - space: euclidean                    # options: euclidean, spherical, hyperbolic
   - model: vit                          # options: vit
-  - augmentations: normal               # options: oct_normal, normal, heavy
+  - augmentations: normal               # options: oct_normal, oct_heavy, normal, heavy
   - _self_
 
 # ------------------ Experiment Settings ----------------

@@ -1,0 +1,4 @@
+# OCT training augmentation
+name: oct_heavy
+_transform_class_: "OCTHeavyAugmentations"
+transform_size: ${hydra:data.image_size}
