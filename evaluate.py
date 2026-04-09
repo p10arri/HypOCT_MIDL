@@ -134,15 +134,12 @@ def run_evaluation(experiment_name: str, summary_csv_path: str = "results/evalua
     
     class_names = [c.name for c in NineClassesLabel]
 
-    # Select which data to plot (Baselines usually plot logits/probs, 
-    # Contrastive models plot embeddings)
-    raw_embs = results["raw"]["embs"] if not is_baseline else results["raw"]["logits"]
+    raw_embs = results["raw"]["logits"]
     raw_labels = results["raw"]["labels"]
     
     embs_np = raw_embs.cpu().numpy() if isinstance(raw_embs, torch.Tensor) else raw_embs
     labels_np = raw_labels.cpu().numpy() if isinstance(raw_labels, torch.Tensor) else raw_labels
 
-    # Save to the new centralized viz_dir
     visualizer.plot_embeddings(
         embs_np, 
         labels_np, 
@@ -158,8 +155,14 @@ def run_evaluation(experiment_name: str, summary_csv_path: str = "results/evalua
         class_names=class_names,
         path=str(viz_dir / "confusion_matrix.png")
     )
+    visualizer.plot_roc_auc(
+        {experiment_name: results}, 
+        path=str(viz_dir / "roc_auc_per_class.png")
+    )
 
     logger.info(f"Visualizations completed for {experiment_name} in {viz_dir}")
+    
+    return results
 
 def save_results_to_csv(results: dict, metadata: dict, output_path: str):
     row = {**metadata}
@@ -198,6 +201,7 @@ if __name__ == "__main__":
 
     results_path = Path("results")
     csv_summary_path = "results/evaluation_summary.csv"
+    all_exp_results = {}
 
     if "all" in args.experiments:
         exp_folders = [f.name for f in results_path.iterdir() if f.is_dir() and f.name != "baselines_cm" and not f.name.startswith(".")]
@@ -215,8 +219,20 @@ if __name__ == "__main__":
     for folder_name in exp_folders:
         logger.info(f"{'='*20} Starting: {folder_name} {'='*20}")
         try:
-            run_evaluation(folder_name, csv_summary_path)
+            res = run_evaluation(folder_name, csv_summary_path)
+            all_exp_results[folder_name] = res
         except Exception as e:
             logger.error(f"Failed {folder_name}: {e}")
 
+    # Multi experiment comparison
+    if len(all_exp_results) > 1:
+        logger.info("Generating multi-experiment comparison plot...")
+
+        # Dummy visualizer to plot
+        comp_viz = Visualizer(space=Space.EUCLIDEAN, experiment="Global Comparison")
+        comp_viz.plot_roc_auc(
+            all_exp_results, 
+            path="results/plots/roc_auc_comparison.png",
+            title="Global Per-Class ROC AUC Comparison"
+        )
     logger.info("Evaluation complete. Individual plots saved in experiment folders.")

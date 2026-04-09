@@ -303,6 +303,31 @@ class Evaluator:
         return results
     
     ## -----  FUNCTIONS FOR EVALUATING TEST DATASET -----
+    def _compute_roc_auc_per_class(self, y_true: np.ndarray, y_prob: np.ndarray, prefix: str = "") -> Dict[str, Any]:
+        """
+        Calculates Per-Class ROC AUC.
+        """
+        metrics = {}
+        try:
+            n_classes = y_prob.shape[1]
+            present_labels = np.unique(y_true)
+            
+            if len(present_labels) < 2:
+                logger.warning("ROC AUC requires at least two classes in the ground truth.")
+                return {f"{prefix}mean_roc_auc": 0.5}
+
+            all_labels = np.arange(n_classes)
+            per_class_auc = roc_auc_score(y_true, y_prob, multi_class="ovr", average=None, labels=all_labels)
+            
+            for i, auc_val in enumerate(per_class_auc):
+                metrics[f"{prefix}roc_auc_class_{i}"] = float(auc_val)
+
+        except Exception as e:
+            logger.error(f"Detailed ROC AUC calculation failed: {e}")
+            metrics[f"{prefix}mean_roc_auc"] = 0.0
+            
+        return metrics
+    
     @torch.no_grad()
     def evaluate_full_diagnostics(self, model: nn.Module, dataloader: DataLoader, is_baseline: bool = False) -> Dict[str, Any]:
         logger.info(f"Executing full diagnostic for {self.space.name}...")
@@ -345,7 +370,8 @@ class Evaluator:
             # Normalize scores to get probabilities for ROC AUC
             knn_probs = knn_scores / (knn_scores.sum(dim=-1, keepdim=True) + 1e-8)
             
-            probs_np = knn_probs.cpu().numpy()
+            probs_np = knn_probs.cpu().numpy().astype('float64')
+            probs_np = probs_np / probs_np.sum(axis=1, keepdims=True) # Safety check: Force row-wise sum to be exactly 1.0
             preds_np = pred_indices[:, 0].cpu().numpy()
                   
             res_head = self._recall_dict(logits, labels, return_dict=True)
@@ -356,6 +382,7 @@ class Evaluator:
         
             statistical_tests = self._perform_mann_whitney_tests(logits.cpu().numpy(), labels_np)
 
+        roc_stats = self._compute_roc_auc_per_class(labels_np, probs_np, prefix="")
         class_stats = self._compute_per_class_metrics(labels_np, preds_np, prefix="")
         global_stats = self._compute_global_metrics(labels_np, probs_np, prefix="")
         return {
@@ -363,6 +390,7 @@ class Evaluator:
             **recall_body,
             **global_stats,
             **class_stats,
+            **roc_stats,
             **statistical_tests,
             "raw": {"embs": embs, "labels": labels, "logits": logits}
         }

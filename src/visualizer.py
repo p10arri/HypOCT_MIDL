@@ -1,7 +1,7 @@
 import os
 import numpy as np
 import torch
-from typing import Optional
+from typing import Optional, Dict
 from pathlib import Path
 from loguru import logger
 
@@ -13,6 +13,10 @@ import umap
 
 from geoopt.manifolds import PoincareBall
 from src.utils.enums import Space, NineClassesLabel
+
+import warnings
+# random seed fixed for UMAP reproducibility
+warnings.filterwarnings("ignore", message="n_jobs value 1 overridden to 1 by setting random_state")
 
 class Visualizer:
     def __init__(self, space: Space, encoder_variant: Optional[str] = None, hyp_c: float = 1.0, simsiam=False, experiment: str = None):
@@ -171,13 +175,41 @@ class Visualizer:
         plt.savefig(path, bbox_inches='tight', dpi=300)
         plt.close()
 
-    def _poincare_distance(self, u: np.ndarray, v: np.ndarray) -> float:
-        """NumPy implementation of Poincare distance with curvature c."""
-        sq_dist = np.sum((u - v)**2)
-        u_norm = np.sum(u**2)
-        v_norm = np.sum(v**2)
-        c = self.hyp_c
-        num = 2 * c * sq_dist
-        den = (1 - c * u_norm) * (1 - c * v_norm)
-        arg = 1 + num / (den + 1e-7)
-        return (1 / np.sqrt(c)) * np.arccosh(np.clip(arg, 1.0, 1e7))
+    def plot_roc_auc(self, experiment_results: Dict[str, Dict[str, float]], path: str, title: str = "Per-Class ROC AUC"):
+        """
+        Plots ROC AUC per class. Handles both single and multi-experiment dictionaries.
+        """
+        data_list = []
+        class_id_to_name = {i: name.upper() for i, name in enumerate(NineClassesLabel.class_names())}
+
+        for exp_name, metrics in experiment_results.items():
+            for key, value in metrics.items():
+                if "roc_auc_class_" in key:
+                    class_id = int(key.split("_")[-1])
+                    class_name = class_id_to_name.get(class_id, f"Class {class_id}")
+                    data_list.append({
+                        "Experiment": exp_name,
+                        "Class": class_name,
+                        "Class_ID": class_id,
+                        "ROC AUC": value
+                    })
+
+        if not data_list:
+            return
+
+        df = pd.DataFrame(data_list).sort_values("Class_ID")
+        plt.figure(figsize=(12, 6))
+        sns.set_style("whitegrid")
+        
+        # Lineplot for connection, Scatterplot for markers
+        sns.lineplot(data=df, x="Class", y="ROC AUC", hue="Experiment", marker=None, alpha=0.5, legend=False)
+        ax = sns.scatterplot(data=df, x="Class", y="ROC AUC", hue="Experiment", style="Experiment", s=100, zorder=3)
+
+        plt.title(f"{title}\n{self.space.name if len(experiment_results) == 1 else 'Comparison'}", fontsize=14, fontweight='bold')
+        plt.ylim(0.45, 1.02)
+        plt.xticks(rotation=45)
+        plt.legend(title="Experiments", bbox_to_anchor=(1.05, 1), loc='upper left')
+        
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        plt.savefig(path, bbox_inches='tight', dpi=300)
+        plt.close()
