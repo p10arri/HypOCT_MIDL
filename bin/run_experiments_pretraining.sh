@@ -8,7 +8,7 @@ set -e
 echo "🚀 Starting Experiment Suite..."
 
 # Configurations
-SPACES=("euclidean")
+SPACES=("spherical" "hyperbolic")
 AUGMENTATIONS=("oct_heavy")
 MODES=("contrastive")
 
@@ -35,8 +35,8 @@ for SPACE in "${SPACES[@]}"; do
                     # Parameters
                     CMD="python main.py \
                         experiment=$EXP_NAME \
-                        ++fast_dev_run=True \
-                        ++wandb.mode=disabled \
+                        ++fast_dev_run=False \
+                        ++wandb.mode=online \
                         space=$SPACE \
                         augmentations=$AUG \
                         training_mode=$MODE \

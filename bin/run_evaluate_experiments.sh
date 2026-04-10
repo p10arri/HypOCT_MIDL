@@ -8,6 +8,7 @@ EXPS_TO_EVAL=(
     "euclidean_heavy_LR1e-4_WD1e-2_LINEVAL_normal_LR1e-3_WD1e-4"
     "spherical_heavy_LR1e-4_WD1e-2"
     "hyperbolic_heavy_LR1e-4_WD1e-2"
+    "euclidean_oct_heavy_LR1e-4_WD0_LINEVAL_normal_LR1e-3_WD1e-4"
 )
 
 echo "--------------------------------------------------------"

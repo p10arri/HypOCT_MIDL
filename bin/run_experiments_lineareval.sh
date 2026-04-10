@@ -15,7 +15,7 @@ MODES=("supervised")
 LEARNINGRATE=("1e-3" "5e-4" "1e-4")
 WEIGHTDECAY=("0.05" "1e-4" "1e-2")
 
-PRETRAINED_EXPERIMENT="euclidean_heavy_LR1e-4_WD1e-2"
+PRETRAINED_EXPERIMENT="euclidean_oct_heavy_LR1e-4_WD0"
 PRETRAINED_PATH="results/${PRETRAINED_EXPERIMENT}/pretrain/models/best_model.pt"
 # ---- All combinations ----
 # SPACES=("euclidean" "spherical" "hyperbolic")

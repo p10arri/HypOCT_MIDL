@@ -3,6 +3,9 @@ legacy/
 OPTIMA/processed/nineclasses/test/
 OPTIMA/processed/nineclasses/val/
 OPTIMA/processed/nineclasses/train/
+OPTIMA/processed/nineclasses3D/test/
+OPTIMA/processed/nineclasses3D/val/
+OPTIMA/processed/nineclasses3D/train/
 wandb/
 
 # Ignore hydra configs and models
