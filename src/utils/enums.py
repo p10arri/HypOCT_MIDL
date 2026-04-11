@@ -11,6 +11,8 @@ class Space(Enum):
 class TrainingMode(Enum):
     # Standard supervised: 1 image -> logits -> CrossEntropy
     SUPERVISED = "supervised" 
+    # Standard supervised on 3D dataset: 1 image -> logits -> AveragePooled -> CrossEntropy
+    SUPERVISED3D = "supervised3d" 
     # Self-supervised/Metric: 2 views -> embeddings -> PairwiseCELoss
     CONTRASTIVE = "contrastive"       
     # Siamese SSL: 2 views -> projection/prediction head -> Cosine Similarity

@@ -10,6 +10,7 @@ from tqdm import tqdm
 from typing import Tuple, List, Union, Optional, Callable, Any
 from abc import ABC, abstractmethod
 
+from loguru import logger
 from torch.utils.data import Dataset, DataLoader
 from torchvision import transforms
 from torchvision.transforms import InterpolationMode
@@ -17,12 +18,19 @@ from sklearn.model_selection import StratifiedKFold
 
 from src.utils.enums import DatasetSplit, NineClassesLabel
 
+
 PROJ_ROOT = Path(__file__).resolve().parents[2]
 DATA_ROOT = Path("/optima/data")
 PROCESSED_DATA_DIR = PROJ_ROOT / "OPTIMA" / "processed"
 PRIVATE_FOLDER =  PROJ_ROOT / ".private"
 CSV_FILE = PRIVATE_FOLDER / "OPTIMA_15abr_all_vendors.csv"
 
+# # DEBUG PRINT
+# print(f"--- PATH VERIFICATION ---")
+# print(f"PROJ_ROOT: {PROJ_ROOT}")
+# print(f"PROCESSED_DATA_DIR: {PROCESSED_DATA_DIR}")
+# print(f"CSV EXISTS? {CSV_FILE.exists()} ({CSV_FILE})")
+# print(f"-------------------------")
 
 def merge_full_dataset(output_path=CSV_FILE):
     if os.path.exists(output_path):
@@ -375,13 +383,22 @@ class VolumeFlexDataset(Dataset):
     """
     def __init__(self, data: pd.DataFrame, transform: Optional[Callable] = None):
         self.data = data
-        self.transform = transform
+        self.transform = transform if transform else self.get_transform()
         self.volume_groups = self.data.groupby("FileSetId") # FileSetId is unique for each volume
         self.volume_names = list(self.volume_groups.groups.keys())
 
     def __len__(self):
         return len(self.volume_names)
 
+    def get_transform(self):
+        return transforms.Compose([
+            transforms.ToPILImage(),
+            transforms.ToTensor(),
+            transforms.Resize(size=(224, 224),
+                              interpolation=InterpolationMode.BICUBIC,
+                              antialias=True),
+        ])
+    
     def __getitem__(self, idx):
         vol_id = self.volume_names[idx]
         # Get all rows (slices) belonging to the volume
@@ -397,7 +414,14 @@ class VolumeFlexDataset(Dataset):
             if self.transform:
                 img = self.transform(img)
 
-            slices.append(torch.from_numpy(img).float().unsqueeze(0))
+            if isinstance(img, torch.Tensor):
+                # If tensor, ensure it has a channel dim [1, H, W]
+                if img.ndim == 2:
+                    img = img.unsqueeze(0)
+                slices.append(img.float())
+            else:
+                # If numpy array convert to tensor
+                slices.append(torch.from_numpy(img).float().unsqueeze(0))
         
         # Stack slices: Output shape [N_slices, C, H, W]
         volume_tensor = torch.stack(slices) 
@@ -416,8 +440,8 @@ def volume_collate_fn(batch):
     Returns a list of tensors for volumes to avoid padding overhead.
     """
     return {
-        "volumes": [item['volume'] for item in batch],
-        "labels": torch.tensor([item['label'] for item in batch]),
+        "img": [item['volume'] for item in batch],
+        "label": torch.tensor([item['label'] for item in batch]),
         "ids": [item['file_set_id'] for item in batch],
         "n_slices": [item['n_slices'] for item in batch]
     }
@@ -480,6 +504,47 @@ class NineClasses3DDatasetLoader(NineClassesDatasetLoader):
         )
 
         return train_loader, val_loader, test_loader
+    
+    def build_stratified_subsets(self, samples_per_class: int = 2):
+        """
+        Creates stratified subsets for fast development.
+        Ensures every class in NineClassesLabel is present in both train and val.
+        """
+        if self.train_dataset is None:
+            self.build_datasets()
+
+        def get_strat_indices(volume_ds: pd.DataFrame):
+            df = volume_ds.data
+            # Get one representative label per volume
+            vol_labels = df.groupby("FileSetId")["label_int"].first()
+
+            strat_indices = []
+            for class_id in NineClassesLabel.class_ids():
+                # Find volume IDs belonging to class
+                class_vols = vol_labels[vol_labels == class_id].index.tolist()
+                if len(class_vols) > 0:
+                    # Pick the first N volumes
+                    selected_vols = class_vols[:min(len(class_vols), samples_per_class)]
+                    # Convert these VolumeIDs back to integer index in volume_names
+                    for v_id in selected_vols:
+                        try:
+                            idx = volume_ds.volume_names.index(v_id)
+                            strat_indices.append(idx)
+                        except ValueError:
+                            continue
+                else:
+                    logger.warning(f"Class {class_id} missing from split.")
+        
+            return strat_indices
+        
+        train_strat_idx = get_strat_indices(self.train_dataset)
+        val_strat_idx = get_strat_indices(self.val_dataset)
+
+        # Create Subsets
+        self.train_dataset = torch.utils.data.Subset(self.train_dataset, train_strat_idx)
+        self.val_dataset = torch.utils.data.Subset(self.val_dataset, val_strat_idx)
+
+        return self.train_dataset, self.val_dataset
     
 
 ## -------------------- BUILD 3D DATASET --------------------

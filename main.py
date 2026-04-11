@@ -7,19 +7,19 @@ from loguru import logger
 import torch
 import geoopt
 
-from src.data.dataset_builder import NineClassesDatasetLoader
+from src.data.dataset_builder import NineClassesDatasetLoader, NineClasses3DDatasetLoader
 from src.data.augmentations import get_augmentations
 from src.data.sampler import SamplerFactory
 
 from src.trainer import Trainer, seed_all
-from src.model.builder import build_model
+from src.model.builder import build_model, build_model3d
 from src.losses import get_loss
 from src.utils.enums import Space, TrainingMode, NineClassesLabel
 
 @hydra.main(config_path="config", config_name="config.yaml", version_base="1.3")
 def main(cfg: DictConfig):
     # Resolve Space and Training Mode
-    space_type = Space(cfg.space.name)
+    space = Space(cfg.space.name)
     training_mode = TrainingMode(cfg.training_mode)
     stage_name = cfg.stage_name
 
@@ -33,7 +33,7 @@ def main(cfg: DictConfig):
     seed_all(cfg.seed)
     
     logger.info(f"🚀 Experiment: {cfg.experiment}")
-    logger.info(f" Stage: {stage_name} | Mode: {training_mode.name} | Space: {space_type.value}")
+    logger.info(f" Stage: {stage_name} | Mode: {training_mode.name} | Space: {space.value}")
 
     # Data & Augmentation setup
     train_aug, test_aug = get_augmentations(
@@ -42,13 +42,22 @@ def main(cfg: DictConfig):
         training_mode=training_mode
     )
 
-    loader = NineClassesDatasetLoader(
-        batch_size=cfg.data.batch_size,
-        num_workers=cfg.data.num_workers,
-        pin_memory=cfg.data.pin_memory,
-        train_transform=train_aug,
-        test_transform=test_aug,
-    )
+    if training_mode==TrainingMode.SUPERVISED3D:
+        loader = NineClasses3DDatasetLoader(
+            batch_size=cfg.data.batch_size,
+            num_workers=cfg.data.num_workers,
+            pin_memory=cfg.data.pin_memory,
+            train_transform=train_aug,
+            test_transform=test_aug,
+        )
+    else:
+        loader = NineClassesDatasetLoader(
+            batch_size=cfg.data.batch_size,
+            num_workers=cfg.data.num_workers,
+            pin_memory=cfg.data.pin_memory,
+            train_transform=train_aug,
+            test_transform=test_aug,
+        )
     
     train_ds, val_ds, _ = loader.build_datasets()
 
@@ -81,7 +90,10 @@ def main(cfg: DictConfig):
 
     # Model 
     num_classes = NineClassesLabel.num_classes()
-    model = build_model(cfg, num_classes)
+    if training_mode==TrainingMode.SUPERVISED3D:
+        model = build_model3d(cfg, num_classes)
+    else:
+        model = build_model(cfg, num_classes)
     
     # Loss and Optimizer
     loss_fn = get_loss(cfg, training_mode=training_mode)
@@ -107,6 +119,12 @@ def main(cfg: DictConfig):
         path = f"results/{pretrain_exp}/pretrain/pretrain/models/best_model.pt"
         
         trainer.linear_eval(pretrained_path=path, num_epochs=epochs)
+    
+    elif cfg.stage_name == "linear_eval3d":
+        pretrain_exp = cfg.get("experiment", cfg.experiment)
+        path = f"results/{pretrain_exp}/pretrain/pretrain/models/best_model.pt"
+
+        trainer.linear_eval3d(pretrained_path=path, num_epochs=epochs) # Pooler injected in function. CURRENTLY only VolumeMeanPooler in use
     else:
         # Standard training
         trainer.fit(epochs)

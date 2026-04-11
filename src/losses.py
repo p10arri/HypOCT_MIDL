@@ -13,7 +13,7 @@ def get_loss(cfg, training_mode: TrainingMode) -> nn.Module:
     thau = getattr(cfg.space, "thau", 0.1)
     curvature = getattr(cfg.space, "curvature", 0.0)
 
-    if training_mode == TrainingMode.SUPERVISED:
+    if training_mode == TrainingMode.SUPERVISED or training_mode == TrainingMode.SUPERVISED3D:
         # Cross entropy loss is invariant of the manifold
         logger.info("Using CrossEntropyLoss for Supervised Classification")
         return CrossEntropyLoss()

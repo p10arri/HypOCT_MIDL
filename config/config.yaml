@@ -12,7 +12,7 @@ grad_clip: 1.0
 device: "cuda"
 
 # TRAINING MODE
-training_mode: "contrastive" # options: supervised, contrastive and simsiam (not implemented yet)
+training_mode: "contrastive" # options: supervised, contrastive, supervised3d and simsiam (not implemented yet)
 
 # DATA
 data:
@@ -43,7 +43,9 @@ trainer:
 stage_map:
   contrastive: "pretrain"
   supervised: "linear_eval"
+  supervised3d: "linear_eval3d"
   simsiam: "pretrain"
+
 
 stage_name: ${stage_map.${training_mode}}
 

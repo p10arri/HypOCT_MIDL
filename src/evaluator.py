@@ -46,7 +46,7 @@ class Evaluator:
 
             if isinstance(x, list):
                 x = x[0] # only use the first view
-
+            
             x = x.to(self.device)
             targets = targets.to(self.device)
 
@@ -436,3 +436,49 @@ class Evaluator:
         
         np.save(path, cm)
         logger.success(f"Successfully saved normalized Euclidean baseline to {path}")
+
+    ## ----- 3D DATA EVALUATING -----
+    @torch.no_grad()
+    def run3d(self, model: nn.Module, loader: DataLoader, loss_fn: nn.Module) -> Dict[str, Any]:
+        if self.training_mode != TrainingMode.SUPERVISED3D:
+            raise NotImplementedError(f"3D Eval not implemented for {self.training_mode}. Only valid for SUPERVISED3D")
+
+        model.eval()
+
+        all_outputs = []
+        all_targets = []
+        total_loss = 0.0
+        n_samples = 0
+
+        for batch in loader:
+            # Unpack batch
+            images = batch['img'] 
+            targets = batch["label"].to(self.device)
+
+            batch_logits = []
+            for vol in images:
+                vol = vol.to(self.device)
+                outputs = model(vol)
+                out = outputs['logits']
+                batch_logits.append(out)
+
+            all_logits = torch.cat(batch_logits, dim=0)
+            loss, _ = loss_fn(all_logits, targets)
+            
+            bs = targets.size(0)
+            total_loss += loss.item() * bs
+            n_samples += bs
+
+            all_outputs.append(all_logits.cpu())
+            all_targets.append(targets.cpu())
+
+        avg_loss = total_loss / n_samples if n_samples > 0 else 0.0
+        eval_metrics = {"eval/loss": avg_loss}
+
+        all_outputs = torch.cat(all_outputs)
+        all_targets = torch.cat(all_targets)
+        
+        sup_metrics = self._evaluate_supervised_batch(all_outputs, all_targets)
+        eval_metrics.update(sup_metrics)
+
+        return eval_metrics

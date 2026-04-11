@@ -1,9 +1,10 @@
 import torch
 import torch.nn as nn
 from loguru import logger
-
+from typing import List, Union, Optional
 from src.model.transformer import Transformer
 from src.model.projector import Projector
+from src.model.pooler import VolumeMeanPooler
 from src.utils.enums import Space
 
 class GeometricModel(nn.Module):
@@ -40,6 +41,50 @@ def build_model(cfg, num_classes: int) -> nn.Module:
     return model
 
 
+class GeometricModel3d(nn.Module):
+    """
+    A  wrapper that connects the Transformer to a Geometric Projector head.
+    """
+    def __init__(self, backbone: nn.Module, pooler: nn.Module, head: nn.Module):
+        super().__init__()
+        self.backbone = backbone
+        self.pooler = pooler 
+        self.head = head
+
+    def forward(self, x: Union[torch.Tensor, List[torch.Tensor]], n_slices: Optional[torch.Tensor] = None):
+        """
+        Args:
+            x: [Slices, C, H, W] -> The 4D tensor for ONE volume
+            n_slices: Optional, defaults to x.shape[0]
+        """
+        s = x.shape[0] if n_slices is None else n_slices
+        # Input: [S, C, H, W] -> Output: [S, Embed_Dim]
+        slice_features = self.backbone(x)
+        
+        # Pool: Mean embedding of volume
+        pooled = self.pooler(slice_features, num_slices=s) # Output: [1, Embed_Dim]  
+        return self.head(pooled)
+    
+def build_model3d(cfg, num_classes: int) -> nn.Module:
+    backbone = Transformer(
+        encoder_version=cfg.model.encoder_version, 
+        pretrained=cfg.model.pretrained,
+    )
+
+    input_dim = backbone.num_features
+
+    head = Projector(
+        space=Space(cfg.space.name),
+        embed_dim=input_dim,
+        num_classes=num_classes,
+        curvature=cfg.space.get("curvature", 1.0),
+        clip_r=cfg.space.get("clip_radius", 2.3)
+    )
+
+    pooler = VolumeMeanPooler()
+
+    model = GeometricModel3d(backbone, pooler,head)
+    return model
 
 if __name__ == "__main__":
     import torch.optim as optim
@@ -150,4 +195,92 @@ if __name__ == "__main__":
 
     logger.info("\n" + "="*70)
     logger.success("ALL GEOMETRIC SPACE TESTS COMPLETED")
+    logger.info("="*70)
+
+
+
+    ## ---- 3D Test ----
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    num_classes = 9
+    batch_size = 2
+    num_slices = 8  # Testing with 8 slices per volume
+    logger.info(f"Running 3D Geometric Model Tests on: {device}")
+
+    spaces_to_test = [Space.EUCLIDEAN, Space.SPHERICAL, Space.HYPERBOLIC]
+
+    for space_type in spaces_to_test:
+        logger.info(f"\n" + "="*70)
+        logger.info(f"TESTING 3D {space_type.name} SETUP")
+        logger.info("="*70)
+
+        space_dict = {
+            'name': space_type.name.lower(),
+            'curvature': 1.0,
+            'clip_radius': 2.3
+        }
+        
+        cfg = SimpleNamespace(
+            model=SimpleNamespace(
+                encoder_version='vit_tiny_patch16_224', 
+                pretrained=False,
+            ),
+            space=SimpleNamespace(
+                **space_dict,
+                get=lambda key, default, d=space_dict: d.get(key, default)
+            )
+        )
+
+        try:
+            # 1. Build 3D Model
+            model = build_model3d(cfg, num_classes).to(device)
+            optimizer = optim.Adam(model.parameters(), lr=1e-4)
+            criterion = nn.CrossEntropyLoss()
+
+            # 2. Generate 3D Dummy Data: [Batch, Slices, C, H, W]
+            images = torch.randn(batch_size, num_slices, 3, 224, 224).to(device)
+            labels = torch.randint(0, num_classes, (batch_size,)).to(device)
+
+            # 3. Training Step
+            model.train()
+            optimizer.zero_grad()
+            
+            output = model(images)
+            logits = output["logits"]
+            
+            # Verify Output Shape: Should be [Batch, Num_Classes]
+            if logits.shape != (batch_size, num_classes):
+                raise ValueError(f"Logits shape mismatch: {logits.shape}")
+
+            loss = criterion(logits, labels)
+            loss.backward()
+            
+            # 4. Gradient Flow Check
+            backbone_param = next(model.backbone.parameters())
+            if backbone_param.grad is not None:
+                logger.success(f"[{space_type.name}] Gradients flowed from 3D Head to Backbone.")
+            else:
+                logger.error(f"[{space_type.name}] Gradient Disconnect!")
+
+            # 5. Geometric Integrity Checks
+            model.eval()
+            with torch.no_grad():
+                eval_out = model(images)
+                emb = eval_out["embeddings"] # Should be [Batch, Embed_Dim]
+                
+                if space_type == Space.SPHERICAL:
+                    norm = torch.norm(emb, p=2, dim=-1).mean().item()
+                    logger.info(f"Spherical check: Pooled Norm = {norm:.4f}")
+                elif space_type == Space.HYPERBOLIC:
+                    max_n = torch.norm(emb, p=2, dim=-1).max().item()
+                    logger.info(f"Hyperbolic check: Max Pooled Norm = {max_n:.4f}")
+
+            logger.info(f"Test for 3D {space_type.name} passed.")
+
+        except Exception as e:
+            logger.error(f"Test failed for {space_type.name}: {str(e)}")
+            import traceback
+            traceback.print_exc()
+
+    logger.info("\n" + "="*70)
+    logger.success("ALL 3D GEOMETRIC TESTS COMPLETED")
     logger.info("="*70)

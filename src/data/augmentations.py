@@ -120,16 +120,16 @@ class NormalAugmentations(object):
             return self.transform(sample)
 
 
-# class GaussianBlur(object):
-#     def __init__(self, p):
-#         self.p = p
+class GaussianBlurProbabilistic(object):
+    def __init__(self, p):
+        self.p = p
 
-#     def __call__(self, img):
-#         if np.random.rand() < self.p:
-#             sigma = np.random.rand() * 1.9 + 0.1
-#             return img.filter(ImageFilter.GaussianBlur(sigma))
-#         else:
-#             return img
+    def __call__(self, img):
+        if np.random.rand() < self.p:
+            sigma = np.random.rand() * 1.9 + 0.1
+            return img.filter(ImageFilter.GaussianBlur(sigma))
+        else:
+            return img
 
 
 class Solarization(object):
@@ -162,7 +162,7 @@ class HeavyAugmentations(object):
                     p=0.8,
                 ),
                 RandomGrayscale(p=0.2),
-                GaussianBlur(p=1.0),
+                GaussianBlurProbabilistic(p=1.0),
                 Solarization(p=0.0),
                 ToTensor(),
                 Normalize(
@@ -188,7 +188,7 @@ class HeavyAugmentations(object):
                     p=0.8,
                 ),
                 RandomGrayscale(p=0.2),
-                GaussianBlur(p=0.1),
+                GaussianBlurProbabilistic(p=0.1),
                 Solarization(p=0.2),
                 ToTensor(),
                 Normalize(
