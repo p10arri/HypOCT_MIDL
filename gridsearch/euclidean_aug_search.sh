@@ -5,7 +5,7 @@ set -e
 
 
 declare -A SEARCH_MAP
-SEARCH_MAP=( ["normal"]="aug_search_octheavy" ["oct_normal"]="aug_search_heavy" )
+SEARCH_MAP=( ["oct_heavy"]="aug_search_octheavy" ["heavy"]="aug_search_heavy" )
 
 for AUG in "${!SEARCH_MAP[@]}"
 do
@@ -24,7 +24,7 @@ do
         trainer.eval_frequency=5 \
         optimizer.lr=0.0001 \
         optimizer.weight_decay=0 \
-        optimizer.warmup_epochs=30 \
+        optimizer.warmup_epochs=300 \
         training_mode=contrastive \
         wandb.mode=online
 
