@@ -1,0 +1,12 @@
+# BASE CONFIG FILE
+# @package _global_
+hydra:
+  sweeper:
+    _target_: hydra_plugins.hydra_optuna_sweeper.optuna_sweeper.OptunaSweeper
+    direction: maximize # analyze performance metric
+    n_trials: 20
+    n_jobs: 1
+    sampler:
+      _target_: optuna.samplers.TPESampler
+      seed: 42
+    params: none # Set the parameters in bash

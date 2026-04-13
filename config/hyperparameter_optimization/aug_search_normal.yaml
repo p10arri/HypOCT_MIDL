@@ -1,0 +1,7 @@
+updater:
+  optuna:
+    _target_: hydra_plugins.hydra_optuna_sweeper.optuna_sweeper.OptunaSweeper
+    direction: maximize
+    n_trials: 3
+    params: # light, medium, heavy
+      augmentations.parameters.crop_scale: choice([0.8, 1.0], [0.5, 1.0], [0.08, 1.0])

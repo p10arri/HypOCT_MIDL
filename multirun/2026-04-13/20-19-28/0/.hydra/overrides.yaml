@@ -1,0 +1,14 @@
+- results_path=gridsearch/results/
+- hyperparameter_optimization=aug_search_octnormal
+- augmentations=oct_normal
+- space=euclidean
+- model=vit
+- experiment=GridSearch_Baseline_oct_normal
+- wandb.run_name=GridSearch_Baseline_oct_normal
+- stage_name=end-to-end
+- trainer.epochs=50
+- trainer.eval_frequency=5
+- optimizer.lr=0.0001
+- optimizer.weight_decay=0
+- training_mode=supervised
+- wandb.mode=online

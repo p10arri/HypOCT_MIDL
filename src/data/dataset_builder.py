@@ -226,6 +226,14 @@ class NineClassesDatasetLoader:
 
         return self.train_dataset, self.val_dataset, self.test_dataset
 
+    def build_full_dataset(self):
+        """Combines all splits into a single FlexDataset for K-Fold CV."""
+        train_df, val_df, test_df = self.load_csvs()
+        full_df = pd.concat([train_df, val_df, test_df], ignore_index=True)
+        
+        # Use test_transform (no aug) by default for the pool. Specific transforms during run_fold
+        return FlexDataset(full_df, self.test_transform)
+    
     def build_dataloaders(self, sampler=None, batch_sampler=None):
         if self.train_dataset is None:
             self.build_datasets()
@@ -257,6 +265,38 @@ class NineClassesDatasetLoader:
         )
 
         return train_loader, val_loader, test_loader
+    
+    def build_fold_loaders(self, full_dataset: FlexDataset, train_idx, val_idx):
+        """Creates DataLoaders for a specific fold's indices."""
+        
+        # Create Subsets using the indices
+        train_sub = torch.utils.data.Subset(full_dataset, train_idx)
+        val_sub = torch.utils.data.Subset(full_dataset, val_idx)
+        
+        # Ensure the train subset uses TRAINING augmentation
+        train_sub.dataset.transform = self.train_transform 
+        
+        train_loader = DataLoader(
+            train_sub, 
+            batch_size=self.batch_size, 
+            shuffle=True, 
+            num_workers=self.num_workers, 
+            pin_memory=self.pin_memory,
+            drop_last=self.drop_last
+        )
+        
+        # Ensure val subset uses the TEST (no-aug) transformation
+        val_sub.dataset.transform = self.test_transform
+        
+        val_loader = DataLoader(
+            val_sub, 
+            batch_size=self.batch_size, 
+            shuffle=False, 
+            num_workers=self.num_workers, 
+            pin_memory=self.pin_memory
+        )
+        
+        return train_loader, val_loader
     
     def build_stratified_subsets(self, samples_per_class: int = 2):
         """

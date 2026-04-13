@@ -5,7 +5,6 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 from loguru import logger
 import torch
-import geoopt
 
 from src.data.dataset_builder import NineClassesDatasetLoader, NineClasses3DDatasetLoader
 from src.data.augmentations import get_augmentations
@@ -126,8 +125,10 @@ def main(cfg: DictConfig):
 
         trainer.linear_eval3d(pretrained_path=path, num_epochs=epochs) # Pooler injected in function. CURRENTLY only VolumeMeanPooler in use
     else:
+        is_3d = True if training_mode==TrainingMode.SUPERVISED3D else False
         # Standard training
-        trainer.fit(epochs)
+        trainer.fit(epochs, is_3d=is_3d)
+
 
 if __name__ == "__main__":
     main()

@@ -1,4 +1,10 @@
 # Normal training augmentation
 name: "normal"
 _transform_class_: "NormalAugmentations"
-transform_size: ${hydra:data.image_size}
+
+parameters:
+  image_size: ${data.image_size}
+  crop_scale: [0.2, 1.0]
+  horizontal_flip_prob: 0.5
+  normalize_mean: [0.485, 0.456, 0.406]
+  normalize_std: [0.229, 0.224, 0.225]

@@ -107,6 +107,14 @@ class Trainer:
         return torch.device(self.cfg.device)
 
     def _setup_wandb(self):
+        if wandb.run is not None:
+            logger.info("Using existing WandB run.")
+            wandb.define_metric("global_step")
+            wandb.define_metric("epoch")
+            wandb.define_metric("train/*", step_metric="global_step")
+            wandb.define_metric("eval/*", step_metric="epoch")
+            return
+        
         wandb.init(
             project=self.cfg.wandb.project,
             entity=self.cfg.wandb.entity,
@@ -194,6 +202,17 @@ class Trainer:
         torch.save(checkpoint, latest_path)
         if is_best:
             torch.save(checkpoint, best_path)
+
+            # save file in wanbd
+            if self.wandb:
+                artifact = wandb.Artifact(
+                name=f"{self.cfg.experiment}_best_model", 
+                type="model",
+                metadata={"score": current_score, "epoch": self.current_epoch}
+            )
+                
+            artifact.add_file(str(best_path))           
+            wandb.log_artifact(artifact)
         
         self.model.train()
         return is_best
@@ -286,7 +305,7 @@ class Trainer:
 
         # Determine the primary score for checkpointing
         # Supervised -> ROC AUC | Contrastive -> Recall@1
-        if self.training_mode == TrainingMode.SUPERVISED:
+        if self.training_mode == TrainingMode.SUPERVISED or self.training_mode == TrainingMode.SUPERVISED3D:
             score = eval_metrics.get("eval/roc_auc", 0.0)
             metric_name = "ROC AUC"
         else:
@@ -313,7 +332,7 @@ class Trainer:
                 else:
                     wandb_logs[k] = v
 
-            wandb.log(wandb_logs)
+            wandb.log(wandb_logs, step=self.global_step)
 
         logger.info(f"Epoch {self.current_epoch} | Eval Score ({self.training_mode.name}) {metric_name}= {score:.4f}")
         is_best = self.save_checkpoint(score)
@@ -430,18 +449,20 @@ class Trainer:
         for name in trainable_params:
             logger.debug(f"Training: {name}")
         
-    def fit(self, num_epochs: int):
+    def fit(self, num_epochs: int, is_3d:bool= False, finish_wandb_run:bool=True):
         """Standard end-to-end training."""
         logger.info(f">>> STARTING STANDARD TRAINING")        
         # Ensure all parameters are trainable
         for param in self.model.parameters():
             param.requires_grad = True
             
-        self.train(num_epochs)
-        if self.wandb:
+        self.train(num_epochs, is_3d=is_3d)
+        if self.wandb and finish_wandb_run:
             wandb.finish()
 
-    def linear_eval(self, pretrained_path: Union[str, Path], num_epochs:int):
+        return self.best_score
+
+    def linear_eval(self, pretrained_path: Union[str, Path], num_epochs:int, finish_wandb_run:bool=True):
         """Linear Evaluation"""
         logger.info(f">>> STARTING LINEAR EVALUATION | Source: {pretrained_path}")        
 
@@ -475,9 +496,10 @@ class Trainer:
         
         self.train(num_epochs)
         
-        if self.wandb:
+        if self.wandb and finish_wandb_run:
             wandb.finish()
 
+        return self.best_score
     
     ## ---- 3D setup ----
     def _train_step3d(self, batch: Dict[str, torch.Tensor]) -> float:
@@ -519,7 +541,7 @@ class Trainer:
 
         return loss.item(), stats
 
-    def linear_eval3d(self, pretrained_path: Union[str, Path], num_epochs:int):
+    def linear_eval3d(self, pretrained_path: Union[str, Path], num_epochs:int, finish_wandb_run:bool=True):
         """Linear Evaluation 3D"""
         logger.info(f">>> STARTING LINEAR EVALUATION 3D | Source: {pretrained_path}")        
 
@@ -553,5 +575,7 @@ class Trainer:
         
         self.train(num_epochs, is_3d=True)
         
-        if self.wandb:
+        if self.wandb and finish_wandb_run:
             wandb.finish()
+
+        return self.best_score

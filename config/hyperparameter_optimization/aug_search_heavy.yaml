@@ -1,0 +1,32 @@
+# @package _global_
+
+# Hyperparameter Optimization for Contrastive HeavyAugmentations 
+
+### --- SPACE: EUCLIDEAN ---
+
+defaults:
+  - override /augmentations: heavy
+
+hydra:
+  sweeper:
+    params:
+      # Scaling
+      # Standard SimCLR often uses [0.08, 1.0]. [0.2, 1.0] is safer for smaller datasets.
+      augmentations.parameters.crop_scale: "[0.08, 1.0], [0.2, 1.0], [0.5, 1.0]"
+
+      # Color Distortion
+      # "standard" jitter vs. "strong" jitter.
+      augmentations.parameters.color_jitter_prob: 0.5, 0.8
+      augmentations.parameters.brightness: 0.4, 0.8
+      augmentations.parameters.contrast: 0.4, 0.8
+
+      # Higher grayscale prob forces the model to rely on edges/texture rather than hues.
+      augmentations.parameters.grayscale_prob: 0.2, 0.5
+
+      # Testing if the second view (prime) needs more or less solarization.
+      augmentations.parameters.solarize_prob_prime: 0.1, 0.3
+
+      # Blur
+      # gaussian_blur_prob is usually high (1.0) in one view and low in the other (0.1).
+      # Test if lowering the primary blur helps convergence.
+      augmentations.parameters.gaussian_blur_prob: 0.5, 1.0
