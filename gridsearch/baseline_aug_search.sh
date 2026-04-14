@@ -3,7 +3,6 @@
 # Exit immediately if a command fails
 set -e
 
-
 declare -A SEARCH_MAP
 SEARCH_MAP=( ["normal"]="aug_search_normal" ["oct_normal"]="aug_search_octnormal" )
 
@@ -13,8 +12,8 @@ do
     
     python gridsearch/gridsearch.py --multirun \
         results_path=gridsearch/results/ \
-        hyperparameter_optimization=$SEARCH_CONFIG \
         augmentations=$AUG \
+        hydra/sweeper=$SEARCH_CONFIG \
         space=euclidean \
         model=vit \
         experiment="GridSearch_Baseline_${AUG}" \
@@ -26,8 +25,7 @@ do
         optimizer.weight_decay=0 \
         optimizer.warmup_epochs=30 \
         training_mode=supervised \
-        fast_dev_run=True \
+        fast_dev_run=False \
         wandb.mode=online
-
 
 done

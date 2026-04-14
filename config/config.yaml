@@ -2,7 +2,6 @@ defaults:
   - space: euclidean                      # options: euclidean, spherical, hyperbolic
   - model: vit                            # options: vit
   - augmentations: normal                 # options: oct_normal, oct_heavy, normal, heavy
-  - hyperparameter_optimization: none     # options: none (no gridsearch), aug_search_normal, aug_search_octnormal
   - _self_
 
 # ------------------ Experiment Settings ----------------

@@ -1,0 +1,30 @@
+defaults:
+  - optuna
+
+direction: maximize
+storage: null
+study_name: aug_search_heavy
+n_trials: 20
+n_jobs: 1
+params:
+  ### --- SPACE: EUCLIDEAN ---
+  # Scaling
+  # Standard SimCLR often uses [0.08, 1.0]. [0.2, 1.0] is safer for smaller datasets.
+  augmentations.parameters.crop_scale: choice([0.08, 1.0], [0.2, 1.0], [0.5, 1.0])
+
+  # Color Distortion
+  # "standard" jitter vs. "strong" jitter.
+  augmentations.parameters.color_jitter_prob: choice(0.5, 0.8)
+  augmentations.parameters.brightness: choice(0.4, 0.8)
+  augmentations.parameters.contrast: choice(0.4, 0.8)
+
+  # Higher grayscale prob forces the model to rely on edges/texture rather than hues.
+  augmentations.parameters.grayscale_prob: choice(0.2, 0.5)
+
+  # Testing if the second view (prime) needs more or less solarization.
+  augmentations.parameters.solarize_prob_prime: choice(0.1, 0.3)
+
+  # Blur
+  # gaussian_blur_prob is usually high (1.0) in one view and low in the other (0.1).
+  # Test if lowering the primary blur helps convergence.
+  augmentations.parameters.gaussian_blur_prob: choice(0.5, 1.0)

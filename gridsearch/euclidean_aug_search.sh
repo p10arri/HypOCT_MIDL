@@ -14,7 +14,7 @@ do
     
     python gridsearch/gridsearch.py --multirun \
         results_path=gridsearch/results/ \
-        hyperparameter_optimization=$SEARCH_CONFIG \
+        hydra/sweeper=$SEARCH_CONFIG \
         augmentations=$AUG \
         space=euclidean \
         model=vit \

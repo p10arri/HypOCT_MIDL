@@ -108,11 +108,14 @@ class Trainer:
         return torch.device(self.cfg.device)
 
     def _setup_wandb(self):
+        self.prefix_globalstep = f"{self.log_prefix}global_step"
+        self.prefix_epoch = f"{self.log_prefix}epoch_step"
+
         if wandb.run is not None:
             logger.info("Using existing WandB run.")
-            wandb.define_metric("global_step")
-            wandb.define_metric("epoch")
-            wandb.define_metric(f"{self.log_prefix}train/*", step_metric="global_step")
+            wandb.define_metric(self.prefix_globalstep)
+            wandb.define_metric(self.prefix_epoch)
+            wandb.define_metric(f"{self.log_prefix}train/*", step_metric=self.prefix_globalstep)
             wandb.define_metric(f"{self.log_prefix}eval/*", step_metric="epoch")
             return
         
@@ -130,8 +133,8 @@ class Trainer:
             ),
         ) 
         wandb.define_metric("epoch")
-        wandb.define_metric("train/*", step_metric="global_step")
-        wandb.define_metric("eval/*", step_metric="epoch")
+        wandb.define_metric(f"{self.log_prefix}train/*", step_metric=self.prefix_globalstep)
+        wandb.define_metric(f"{self.log_prefix}eval/*", step_metric="epoch")
 
     def _move_batch_to_device(self, batch: Dict[str, torch.Tensor]):
         """Move a batch (dict, list, or tensor) to the target device."""
@@ -216,10 +219,10 @@ class Trainer:
                 name=f"{self.cfg.experiment}_{clean_prefix}best_model", 
                 type="model",
                 metadata= artifact_metadata
-            )
+                )
                 
-            artifact.add_file(str(best_path))           
-            wandb.log_artifact(artifact)
+                artifact.add_file(str(best_path))           
+                wandb.log_artifact(artifact)
         
         self.model.train()
         return is_best
@@ -296,7 +299,6 @@ class Trainer:
     @torch.no_grad()
     def evaluate(self, is_3d=False) -> Tuple[float, bool]:
         
-        
         if is_3d:
             eval_metrics = self.evaluator.run3d(
                         model=self.model, 
@@ -323,8 +325,8 @@ class Trainer:
         # wandb log
         if self.wandb:
             wandb_logs = {
-            "epoch": self.current_epoch, 
-            "global_step": self.global_step
+                self.prefix_epoch: self.current_epoch,
+                self.prefix_globalstep: self.global_step
             }
 
             for k, v in list(eval_metrics.items()):
@@ -339,7 +341,7 @@ class Trainer:
                 else:
                     wandb_logs[f"{self.log_prefix}{k}"] = v
 
-            wandb.log(wandb_logs, step=self.global_step)
+            wandb.log(wandb_logs)
 
         logger.info(f"Epoch {self.current_epoch} | Eval Score ({self.training_mode.name}) {metric_name}= {score:.4f}")
         is_best = self.save_checkpoint(score)
@@ -396,8 +398,9 @@ class Trainer:
                     wandb.log({
                         f"{self.log_prefix}train/loss": loss,
                         f"{self.log_prefix}train/lr": lr,
-                        **{f"{self.log_prefix}train/{k}": v for k, v in stats.items()}
-                    }, step=self.global_step)
+                        **{f"{self.log_prefix}train/{k}": v for k, v in stats.items()},
+                        self.prefix_globalstep: self.global_step,
+                    })
                 
                 progress_bar.set_postfix({"loss": f"{loss:.4f}", "lr": f"{lr:.6f}"})
                 progress_bar.update(1)
@@ -405,12 +408,17 @@ class Trainer:
             # Metrics
             avg_train_loss = epoch_loss / len(self.train_loader)
             if self.wandb: 
-                wandb.log({f"{self.log_prefix}train/epoch_loss": avg_train_loss, "epoch": epoch, "stage": self.training_stage}, step=self.global_step)
+                wandb.log({f"{self.log_prefix}train/epoch_loss": avg_train_loss,
+                            "stage": self.training_stage,
+                            self.prefix_epoch: epoch,
+                        })
 
             if self.scheduler:
                 self.scheduler.step()
                 if self.wandb:
-                    wandb.log({f"{self.log_prefix}train/lr": self.optimizer.param_groups[0]["lr"], "epoch": epoch, "stage": self.training_stage}, step=self.global_step)
+                    wandb.log({f"{self.log_prefix}train/lr": self.optimizer.param_groups[0]["lr"],
+                                "stage": self.training_stage,
+                                 self.prefix_epoch: epoch})
 
             # Evaluation and checkpoint
             val_interval = self.cfg.trainer.eval_frequency

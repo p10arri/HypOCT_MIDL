@@ -82,6 +82,8 @@ def main(cfg: DictConfig) -> float:
     hydra_cfg = hydra.core.hydra_config.HydraConfig.get()
     trial_num = hydra_cfg.job.num  # Current trial index (0, 1, 2...)
     
+    logger.info(f"Running Experiment: {cfg.experiment}_trial_{trial_num}")
+
     #  WandB Trial 
     # All 5 folds log to the SAME WandB run
     trial_run = wandb.init(
@@ -94,6 +96,9 @@ def main(cfg: DictConfig) -> float:
         config=OmegaConf.to_container(cfg, resolve=True),
         reinit=True
     )  
+    trial_run.define_metric("fold_idx")
+    trial_run.define_metric("fold/score", step_metric="fold_idx")
+    trial_run.define_metric("fold/avg_performance", step_metric="fold_idx")
 
     # Dataset Pooling
     base_loader = NineClassesDatasetLoader(batch_size=cfg.data.batch_size)
@@ -112,24 +117,37 @@ def main(cfg: DictConfig) -> float:
         
         fold_score = orchestrator.run_fold(fold_idx, train_idx, val_idx, full_dataset)
         fold_results.append(fold_score)
-        trial_run.log({f"fold/score_{fold_idx}": fold_score})
+        trial_run.log({
+            "fold/score": fold_score, 
+            "fold_idx": fold_idx
+        })
         
         logger.info(f"Fold {fold_idx + 1} Score: {fold_score:.4f}")
-
 
         # Fast Dev Run: Check pipeline for one fold
         if cfg.get("fast_dev_run", False):
             logger.warning("Fast dev run enabled: breaking CV loop after 1 fold.")
             break
+        if fold_idx <1: # Only on fold multiple trial run
+            break
 
     # Report Mean Performance to Optuna
     avg_performance = sum(fold_results) / len(fold_results)
     
-    logger.success(f"✅ Trial Result | Mean Score: {avg_performance:.4f}")
+    for i in range(len(fold_results)):
+        trial_run.log({
+            "fold/avg_performance": avg_performance,
+            "fold_idx": i
+        })
+
+    logger.success(f"✅ Trial {trial_num} Result | Mean Score: {avg_performance:.4f}")
     
     trial_run.summary["mean_cv_score"] = avg_performance
-    trial_run.log({"status": "completed"})
+    trial_run.log({"status": "completed",
+                   "mean_cv_score": avg_performance})
     
+    trial_run.finish()
+
     return avg_performance
 
 if __name__ == "__main__":
