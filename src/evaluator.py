@@ -329,14 +329,14 @@ class Evaluator:
         return metrics
     
     @torch.no_grad()
-    def evaluate_full_diagnostics(self, model: nn.Module, dataloader: DataLoader, is_baseline: bool = False) -> Dict[str, Any]:
+    def evaluate_full_diagnostics(self, model: nn.Module, dataloader: DataLoader, training_mode: TrainingMode) -> Dict[str, Any]:
         logger.info(f"Executing full diagnostic for {self.space.name}...")
 
         logits, embs, labels = self._collect_results(model, dataloader)
         num_classes = int(torch.unique(labels).max().item() + 1)
         labels_np = labels.cpu().numpy()
         
-        if is_baseline:
+        if training_mode in [TrainingMode.SUPERVISED, TrainingMode.SUPERVISED3D]:
             # Baseline logic: Use Softmax of logits for probabilities
             probs = torch.softmax(logits, dim=1)
             preds = torch.argmax(logits, dim=1)
@@ -408,7 +408,10 @@ class Evaluator:
                 targets = batch["label"]
 
             if isinstance(x, list): x = x[0]
-            
+
+            x = x.to(self.device)
+            targets = targets.to(self.device)
+                        
             outputs = model(x)
             all_logits.append(outputs['logits'].cpu())
             all_embs.append(outputs['embeddings'].cpu())

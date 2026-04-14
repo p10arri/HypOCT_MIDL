@@ -26,6 +26,7 @@ do
         optimizer.weight_decay=0 \
         optimizer.warmup_epochs=30 \
         training_mode=supervised \
+        fast_dev_run=True \
         wandb.mode=online
 
 

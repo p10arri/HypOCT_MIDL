@@ -40,6 +40,7 @@ class Trainer:
                 eval_loader: DataLoader,               
                 optimizer: Optimizer = None,
                 scheduler: Optional[_LRScheduler] = None,
+                wandb_prefix: str="", # For CV, wandb_prefix=fold_id -> Each run logged into its respective fold_id
                 ):
 
         self.cfg = cfg
@@ -91,13 +92,13 @@ class Trainer:
             logger.info("Fast dev run: Model saving directory creation skipped.")
 
 
-        self._setup_wandb()
         logger.info(
             f"Trainer Initialized | Mode: {self.training_mode.name} | "
             f"Space: {self.space.name} (c={self.curvature}) | "
             f"Model: {self.model.__class__.__name__}"
         )
 
+        self.log_prefix = f"{wandb_prefix}/" if wandb_prefix and not wandb_prefix.endswith('/') else wandb_prefix
         self.wandb = False if cfg.wandb.mode== "disabled" else True
         if self.wandb:
             self._setup_wandb()
@@ -111,8 +112,8 @@ class Trainer:
             logger.info("Using existing WandB run.")
             wandb.define_metric("global_step")
             wandb.define_metric("epoch")
-            wandb.define_metric("train/*", step_metric="global_step")
-            wandb.define_metric("eval/*", step_metric="epoch")
+            wandb.define_metric(f"{self.log_prefix}train/*", step_metric="global_step")
+            wandb.define_metric(f"{self.log_prefix}eval/*", step_metric="epoch")
             return
         
         wandb.init(
@@ -205,10 +206,16 @@ class Trainer:
 
             # save file in wanbd
             if self.wandb:
+                artifact_metadata = {"score": current_score, "epoch": self.current_epoch}
+                clean_prefix = self.log_prefix
+                if self.log_prefix != "":
+                    clean_prefix = self.log_prefix.replace("/", "_")
+                    artifact_metadata["fold"] = clean_prefix
+
                 artifact = wandb.Artifact(
-                name=f"{self.cfg.experiment}_best_model", 
+                name=f"{self.cfg.experiment}_{clean_prefix}best_model", 
                 type="model",
-                metadata={"score": current_score, "epoch": self.current_epoch}
+                metadata= artifact_metadata
             )
                 
             artifact.add_file(str(best_path))           
@@ -323,14 +330,14 @@ class Trainer:
             for k, v in list(eval_metrics.items()):
                 # Log Confusion Matrix
                 if "confusion_matrix" in k:
-                    wandb_logs["eval/conf_mat"] = wandb.plot.confusion_matrix(
+                    wandb_logs[f"{self.log_prefix}eval/conf_mat"] = wandb.plot.confusion_matrix(
                         probs=None,
                         y_true = eval_metrics.pop("raw_y_true"), # Remove from dict so it's not logged as raw data
                         preds = eval_metrics.pop("raw_y_pred"),
                         class_names = NineClassesLabel.class_names()
                     )
                 else:
-                    wandb_logs[k] = v
+                    wandb_logs[f"{self.log_prefix}{k}"] = v
 
             wandb.log(wandb_logs, step=self.global_step)
 
@@ -387,9 +394,9 @@ class Trainer:
 
                 if self.wandb:
                     wandb.log({
-                        "train/loss": loss,
-                        "train/lr": lr,
-                        **{f"train/{k}": v for k, v in stats.items()}
+                        f"{self.log_prefix}train/loss": loss,
+                        f"{self.log_prefix}train/lr": lr,
+                        **{f"{self.log_prefix}train/{k}": v for k, v in stats.items()}
                     }, step=self.global_step)
                 
                 progress_bar.set_postfix({"loss": f"{loss:.4f}", "lr": f"{lr:.6f}"})
@@ -398,12 +405,12 @@ class Trainer:
             # Metrics
             avg_train_loss = epoch_loss / len(self.train_loader)
             if self.wandb: 
-                wandb.log({"train/epoch_loss": avg_train_loss, "epoch": epoch, "stage": self.training_stage}, step=self.global_step)
+                wandb.log({f"{self.log_prefix}train/epoch_loss": avg_train_loss, "epoch": epoch, "stage": self.training_stage}, step=self.global_step)
 
             if self.scheduler:
                 self.scheduler.step()
                 if self.wandb:
-                    wandb.log({"train/lr": self.optimizer.param_groups[0]["lr"], "epoch": epoch, "stage": self.training_stage}, step=self.global_step)
+                    wandb.log({f"{self.log_prefix}train/lr": self.optimizer.param_groups[0]["lr"], "epoch": epoch, "stage": self.training_stage}, step=self.global_step)
 
             # Evaluation and checkpoint
             val_interval = self.cfg.trainer.eval_frequency

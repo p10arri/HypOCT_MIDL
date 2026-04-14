@@ -2,8 +2,19 @@ updater:
   optuna:
     _target_: hydra_plugins.hydra_optuna_sweeper.optuna_sweeper.OptunaSweeper
     direction: maximize
-    n_trials: 3
-    params: # light, medium, heavy
-      augmentations.parameters.random_rotation_degrees: choice(5.0, 15.0, 30.0)
-      augmentations.parameters.affine_scale_range: choice([0.95, 1.05], [0.9, 1.1], [0.75, 1.25])
-      augmentations.parameters.affine_translation_factor: choice([0.02, 0.02], [0.05, 0.05], [0.1, 0.1])
+    n_trials: 20
+    params: 
+      # Rotation: Testing the sensitivity to retinal layer tilt
+      # 0.0 is baseline, 45.0 is quite aggressive for medical scans
+      augmentations.parameters.random_rotation_degrees: choice(0.0, 5.0, 15.0, 30.0, 45.0)
+
+      # Scaling (Zoom)
+      # [0.75, 1.25] is quite a heavy zoom-in/out
+      augmentations.parameters.affine_scale_range: choice([0.95, 1.05], [0.9, 1.1], [0.85, 1.15], [0.75, 1.25])
+
+      # Translation: Moving the "eye" within the frame
+      # [0.1, 0.1] translates the image by 10% of its size
+      augmentations.parameters.affine_translation_factor: choice([0.02, 0.02], [0.05, 0.05], [0.08, 0.08], [0.1, 0.1])
+
+      # Flip: Adding this to see if symmetry invariance helps the Euclidean premise
+      augmentations.parameters.horizontal_flip_prob: choice(0.0, 0.5)

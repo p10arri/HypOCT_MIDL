@@ -62,6 +62,7 @@ class CrossValidator:
             optimizer=optimizer,
             train_loader=train_loader,
             eval_loader=val_loader,
+            wandb_prefix=f"fold_{fold_idx}",
         )
 
         # Return the best validation metric to be averaged
@@ -92,10 +93,7 @@ def main(cfg: DictConfig) -> float:
         mode=cfg.wandb.mode,
         config=OmegaConf.to_container(cfg, resolve=True),
         reinit=True
-    )
-    trial_id = trial_run.id
-    trial_run.log({"status": "started"})
-    trial_run.finish()
+    )  
 
     # Dataset Pooling
     base_loader = NineClassesDatasetLoader(batch_size=cfg.data.batch_size)
@@ -112,18 +110,9 @@ def main(cfg: DictConfig) -> float:
     # Cross-Validation
     for fold_idx, (train_idx, val_idx) in enumerate(skf.split(np.zeros(len(labels)), labels)):
         
-        fold_run = wandb.init(
-            project=cfg.wandb.project,
-            group=f"{cfg.experiment}_trial_{trial_num}", # Group folds of the same trial together
-            name=f"{cfg.experiment}_trial_{trial_num}_fold_{fold_idx}",   # Unique name per fold
-            config=OmegaConf.to_container(cfg, resolve=True),
-            reinit=True
-            )
-        
         fold_score = orchestrator.run_fold(fold_idx, train_idx, val_idx, full_dataset)
         fold_results.append(fold_score)
-        fold_run.log({f"fold/score_{fold_idx}": fold_score})
-        fold_run.finish()
+        trial_run.log({f"fold/score_{fold_idx}": fold_score})
         
         logger.info(f"Fold {fold_idx + 1} Score: {fold_score:.4f}")
 
@@ -138,9 +127,8 @@ def main(cfg: DictConfig) -> float:
     
     logger.success(f"✅ Trial Result | Mean Score: {avg_performance:.4f}")
     
-    with wandb.init(id=trial_id, resume="must") as final_run:
-        final_run.summary["mean_cv_score"] = avg_performance
-        final_run.log({"status": "completed"})
+    trial_run.summary["mean_cv_score"] = avg_performance
+    trial_run.log({"status": "completed"})
     
     return avg_performance
 

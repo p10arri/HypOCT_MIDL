@@ -87,7 +87,7 @@ def run_evaluation(experiment_name: str, summary_csv_path: str = "results/evalua
     aug_type = cfg.augmentations
 
     # Dataloader & Model Setup
-    _, test_aug = get_augmentations(transform_size=cfg.data.image_size)
+    _, test_aug = get_augmentations(cfg)
     loader = NineClassesDatasetLoader(
         batch_size=cfg.data.batch_size,
         num_workers=cfg.data.num_workers,
