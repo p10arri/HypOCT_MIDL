@@ -20,6 +20,7 @@ results/**/*
 # Allow test results
 !results/plots/
 !results/evaluation_summary.csv
+!results/evaluation_summary3d.csv
 
 gridsearch/results/
 multirun/
