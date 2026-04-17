@@ -2,15 +2,15 @@ defaults:
   - optuna
 
 direction: maximize
+storage: null
 study_name: aug_search_normal
-n_trials: 15
+# n_trials: 3
 n_jobs: 1
 
-sampler:
-  seed: 42
+# params:
+#   augmentations: choice(variants/normal/light, variants/normal/medium, variants/heavy/heavy)
 
+n_trials: 0
+n_jobs: 1
 params:
-  # Granular Scaling: Finding exactly how much zoom the ViT needs
-  augmentations.parameters.crop_scale: choice([0.08, 1.0], [0.2, 1.0], [0.4, 1.0], [0.6, 1.0], [0.8, 1.0])
-  # Flip Probability: Testing if orientation invariance helps Euclidean stability
-  augmentations.parameters.horizontal_flip_prob: choice(0.2, 0.5, 0.8)
+  augmentations: choice(variants/normal/light, variants/normal/medium, variants/heavy/heavy)

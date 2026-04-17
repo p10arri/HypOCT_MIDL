@@ -33,6 +33,7 @@ class CrossValidator:
         # Augmentations
         train_aug, test_aug = get_augmentations(self.cfg)
 
+        logger.info(f"Train Augmentations: \n {self.cfg.augmentations}")
         # Loader for Fold
         loader = NineClassesDatasetLoader(
             batch_size=self.cfg.data.batch_size,
@@ -124,12 +125,12 @@ def main(cfg: DictConfig) -> float:
         
         logger.info(f"Fold {fold_idx + 1} Score: {fold_score:.4f}")
 
-        # Fast Dev Run: Check pipeline for one fold
-        if cfg.get("fast_dev_run", False):
-            logger.warning("Fast dev run enabled: breaking CV loop after 1 fold.")
-            break
-        if fold_idx <1: # Only on fold multiple trial run
-            break
+        # # Fast Dev Run: Check pipeline for one fold
+        # if cfg.get("fast_dev_run", False):
+        #     logger.warning("Fast dev run enabled: breaking CV loop after 1 fold.")
+        #     break
+        # if fold_idx <1: # Only on fold multiple trial run
+        #     break
 
     # Report Mean Performance to Optuna
     avg_performance = sum(fold_results) / len(fold_results)
@@ -144,7 +145,9 @@ def main(cfg: DictConfig) -> float:
     
     trial_run.summary["mean_cv_score"] = avg_performance
     trial_run.log({"status": "completed",
-                   "mean_cv_score": avg_performance})
+                   "mean_cv_score": avg_performance,
+                   "trial_num": trial_num,
+                   })
     
     trial_run.finish()
 

@@ -11,9 +11,10 @@ from typing import Tuple, List, Union, Optional, Callable, Any
 from abc import ABC, abstractmethod
 
 from loguru import logger
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import Dataset, DataLoader, Subset
 from torchvision import transforms
 from torchvision.transforms import InterpolationMode
+from copy import deepcopy
 from sklearn.model_selection import StratifiedKFold
 
 from src.utils.enums import DatasetSplit, NineClassesLabel
@@ -268,14 +269,26 @@ class NineClassesDatasetLoader:
     
     def build_fold_loaders(self, full_dataset: FlexDataset, train_idx, val_idx):
         """Creates DataLoaders for a specific fold's indices."""
-        
-        # Create Subsets using the indices
-        train_sub = torch.utils.data.Subset(full_dataset, train_idx)
-        val_sub = torch.utils.data.Subset(full_dataset, val_idx)
-        
-        # Ensure the train subset uses TRAINING augmentation
-        train_sub.dataset.transform = self.train_transform 
-        
+
+        # Create independent dataset copies
+        train_dataset = deepcopy(full_dataset)
+        val_dataset   = deepcopy(full_dataset)
+
+        train_dataset.transform = self.train_transform
+        val_dataset.transform   = self.test_transform
+
+        train_sub = Subset(train_dataset, train_idx)
+        val_sub   = Subset(val_dataset, val_idx)
+
+        # Sanity check
+        assert train_sub.dataset is train_dataset
+        assert val_sub.dataset is val_dataset
+        assert train_sub.dataset is not val_sub.dataset, "Dataset leakage detected!"
+
+        # print(f"[DEBUG] train dataset id = {id(train_dataset)}")
+        # print(f"[DEBUG] val dataset id   = {id(val_dataset)}")
+
+                
         train_loader = DataLoader(
             train_sub, 
             batch_size=self.batch_size, 
@@ -284,10 +297,7 @@ class NineClassesDatasetLoader:
             pin_memory=self.pin_memory,
             drop_last=self.drop_last
         )
-        
-        # Ensure val subset uses the TEST (no-aug) transformation
-        val_sub.dataset.transform = self.test_transform
-        
+                
         val_loader = DataLoader(
             val_sub, 
             batch_size=self.batch_size, 

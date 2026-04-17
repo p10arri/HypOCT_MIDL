@@ -7,9 +7,9 @@ from omegaconf import OmegaConf
 import pandas as pd
 import numpy as np
 
-from src.data.dataset_builder import NineClassesDatasetLoader
+from src.data.dataset_builder import NineClassesDatasetLoader, NineClasses3DDatasetLoader  
 from src.data.augmentations import get_augmentations
-from src.model.builder import build_model
+from src.model.builder import build_model, build_model3d
 from src.evaluator import Evaluator
 from src.visualizer import Visualizer
 from src.utils.enums import Space, TrainingMode, NineClassesLabel
@@ -103,7 +103,7 @@ def run_evaluation(display_name: str, model_path: Path, summary_csv_path: str = 
 
     # EVALUATE IN SUPERVISED MODE NOT SUPERVISED3D
     if training_mode == TrainingMode.SUPERVISED3D:
-        training_mode =  TrainingMode.SUPERVISED3D
+        training_mode =  TrainingMode.SUPERVISED
         
     # Evaluator & Visualizer
     evaluator = Evaluator(
@@ -205,26 +205,173 @@ def save_results_to_csv(results: dict, metadata: dict, output_path: str):
     df.to_csv(output_path, index=False)
 
 
+
+### ------- 3d test -----------
+def run_evaluation3d(display_name: str, model_path: Path, summary_csv_path: str = "results/evaluation_summary.csv"):
+    register_custom_resolvers()
+    model_path = Path(model_path)
+
+    if not model_path.exists():
+        logger.error(f"Model not found: {model_path}")
+        return None
+
+    # Find the config relative to the model path
+    stage_root = model_path.parent.parent.parent
+    config_path = stage_root / ".hydra" / "config.yaml"
+
+    if not config_path.exists():
+        logger.warning(f"Config not found at {config_path}, searching parent folder...")
+        config_search = list(stage_root.glob("config.yaml"))
+        if config_search:
+            config_path = config_search[0]
+        else:
+            logger.error(f"Could not find config.yaml for model {model_path}")
+            return None
+
+    logger.info(f"[{display_name}] Using config: {config_path}")
+
+    cfg = OmegaConf.load(config_path)
+    try:
+        OmegaConf.resolve(cfg)
+    except Exception as e:
+        logger.warning(f"Resolution partially failed: {e}")
+
+    device = cfg.device
+    space = Space(cfg.space.name)
+    training_mode = TrainingMode(cfg.training_mode)
+
+    if training_mode != TrainingMode.SUPERVISED3D:
+        logger.warning(f"[{display_name}] Model is not SUPERVISED3D, switching to SUPERVISED3D TrainingMode.")
+        training_mode = TrainingMode.SUPERVISED3D
+
+    # Dataloader Setup (3D loader)
+    _, test_aug = get_augmentations(cfg)
+    loader = NineClasses3DDatasetLoader(
+        batch_size=cfg.data.batch_size,
+        num_workers=cfg.data.num_workers,
+        pin_memory=cfg.data.pin_memory,
+        test_transform=test_aug,
+    )
+    _, _, test_loader = loader.build_dataloaders()
+
+    # Model Setup (3D model)
+    num_classes = NineClassesLabel.num_classes()
+    model = build_model3d(cfg, num_classes) 
+    
+    info = model.load_2d_weights(checkpoint_path=str(model_path), device=device, strict_backbone=True)
+
+    # logger.debug(f"[{display_name}] Loaded 2D->3D transfer summary:")
+    # logger.debug(f"Missing backbone keys: {len(info['missing_backbone'])}")
+    # logger.debug(f"Unexpected backbone keys: {len(info['unexpected_backbone'])}")
+    # logger.debug(f"Missing head keys: {len(info['missing_head'])}")
+    # logger.debug(f"Unexpected head keys: {len(info['unexpected_head'])}")
+    
+    model.to(device)
+
+    evaluator = Evaluator(
+        device=device,
+        space=space,
+        training_mode=training_mode,
+        hyp_c=cfg.space.get("curvature", 1.0)
+    )
+
+    visualizer = Visualizer(
+        space=space,
+        hyp_c=cfg.space.get("curvature", 1.0),
+        encoder_variant=cfg.model.name,
+        simsiam=(training_mode.value == "simsiam"),
+        experiment=display_name,
+    )
+
+    with torch.no_grad():
+        results = evaluator.evaluate_full_diagnostics3d(model, test_loader)
+
+    # Save results to CSV
+    metadata = {
+        "experiment_name": display_name,
+        "space": cfg.space.name,
+        "training_mode": training_mode.value,
+        "model_path": str(model_path)
+    }
+    save_results_to_csv(results, metadata, summary_csv_path)
+
+    # Visualization
+    viz_dir = Path("results/plots") / display_name
+    viz_dir.mkdir(parents=True, exist_ok=True)
+
+    raw_embs = results["raw"]["logits"]
+    raw_labels = results["raw"]["labels"]
+    embs_np = raw_embs.cpu().numpy() if isinstance(raw_embs, torch.Tensor) else raw_embs
+    labels_np = raw_labels.cpu().numpy() if isinstance(raw_labels, torch.Tensor) else raw_labels
+
+    visualizer.plot_embeddings(
+        embs_np,
+        labels_np,
+        path=str(viz_dir / "embedding_projection3d.png")
+    )
+    visualizer.plot_embeddings_amd_grouped(
+        embs_np,
+        labels_np,
+        path=str(viz_dir / "embedding_projection_amd_grouped3d.png")
+    )
+    visualizer.plot_confusion_matrix(
+        cm_norm=results["confusion_matrix"],
+        class_names=[c.name for c in NineClassesLabel],
+        path=str(viz_dir / "confusion_matrix3d.png")
+    )
+    visualizer.plot_roc_auc(
+        {display_name: results},
+        path=str(viz_dir / "roc_auc_per_class3d.png")
+    )
+
+    logger.success(f"Completed 3D evaluation for {display_name}")
+    return results
+
 if __name__ == "__main__":
-    csv_summary_path = "results/evaluation_summary.csv"
-    all_exp_results = {}
+    # csv_summary_path = "results/evaluation_summary.csv"
+    # all_exp_results = {}
+
+    # for display_name, model_path in EXPERIMENTS_TO_EVAL.items():
+    #     logger.info(f"{'='*20} Starting: {display_name} {'='*20}")
+    #     try:
+    #         res = run_evaluation(display_name, Path(model_path), csv_summary_path)
+    #         if res:
+    #             all_exp_results[display_name] = res
+    #     except Exception as e:
+    #         logger.exception(f"Failed {display_name}: {e}")
+
+    # # Multi experiment comparison
+    # if len(all_exp_results) > 1:
+    #     logger.info("Generating multi-experiment comparison plot...")
+    #     comp_viz = Visualizer(space=Space.EUCLIDEAN, experiment="Comparison")
+    #     comp_viz.plot_roc_auc(
+    #         all_exp_results, 
+    #         path="results/plots/roc_auc_comparison.png",
+    #         title="Global Per-Class ROC AUC Comparison"
+    #     )
+    # logger.info("Evaluation process finished.")
+
+
+    ### ----- 3d -----------
+    csv_summary_path3d = "results/evaluation_summary3d.csv"
+    all_exp_results3d = {}
 
     for display_name, model_path in EXPERIMENTS_TO_EVAL.items():
         logger.info(f"{'='*20} Starting: {display_name} {'='*20}")
         try:
-            res = run_evaluation(display_name, Path(model_path), csv_summary_path)
+            res = run_evaluation3d(display_name, Path(model_path), csv_summary_path3d)
             if res:
-                all_exp_results[display_name] = res
+                all_exp_results3d[display_name] = res
         except Exception as e:
             logger.exception(f"Failed {display_name}: {e}")
 
     # Multi experiment comparison
-    if len(all_exp_results) > 1:
+    if len(all_exp_results3d) > 1:
         logger.info("Generating multi-experiment comparison plot...")
         comp_viz = Visualizer(space=Space.EUCLIDEAN, experiment="Comparison")
         comp_viz.plot_roc_auc(
-            all_exp_results, 
-            path="results/plots/roc_auc_comparison.png",
-            title="Global Per-Class ROC AUC Comparison"
+            all_exp_results3d, 
+            path="results/plots/roc_auc_comparison3d.png",
+            title="Global Per-Class ROC AUC Comparison - Volumetric Data"
         )
-    logger.info("Evaluation process finished.")
+    logger.info("3D Evaluation process finished.")

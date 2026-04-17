@@ -65,6 +65,51 @@ class GeometricModel3d(nn.Module):
         pooled = self.pooler(slice_features, num_slices=s) # Output: [1, Embed_Dim]  
         return self.head(pooled)
     
+    def load_2d_weights(self, checkpoint_path:str, device="cpu", strict_backbone:bool =True):
+        """
+        Load weights from a trained 2D GeometricModel checkpoint into this 3D model.
+        It loads backbone + head weights (pooler has no params).
+
+        Args:
+            checkpoint_path: path to .pt checkpoint containing model_state_dict
+            device: torch device mapping for loading
+            strict_backbone: if True, backbone must match exactly
+        """
+        ckpt = torch.load(checkpoint_path, map_location=device)
+
+        if "model_state_dict" not in ckpt:
+            raise KeyError("Checkpoint does not contain 'model_state_dict'")
+
+        state_2d = ckpt["model_state_dict"]
+
+        # --- Load Backbone ---
+        backbone_state = {}
+        for k, v in state_2d.items():
+            if k.startswith("backbone."):
+                # remove the GeometricModel prefix
+                new_k = k.replace("backbone.", "", 1)
+                backbone_state[new_k] = v
+
+        missing_b, unexpected_b = self.backbone.load_state_dict(
+            backbone_state, strict=strict_backbone
+        )
+
+        # --- Load Head ---
+        head_state = {}
+        for k, v in state_2d.items():
+            if k.startswith("head."):
+                new_k = k.replace("head.", "", 1)
+                head_state[new_k] = v
+
+        missing_h, unexpected_h = self.head.load_state_dict(head_state, strict=False)
+
+        return {
+            "missing_backbone": missing_b,
+            "unexpected_backbone": unexpected_b,
+            "missing_head": missing_h,
+            "unexpected_head": unexpected_h,
+        }
+        
 def build_model3d(cfg, num_classes: int) -> nn.Module:
     backbone = Transformer(
         encoder_version=cfg.model.encoder_version, 

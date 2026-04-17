@@ -1,0 +1,12 @@
+name: normal
+variant: light
+_transform_class_: "NormalAugmentations"
+
+parameters:
+  image_size: ${data.image_size}
+
+  crop_scale: [0.7, 1.0]
+  horizontal_flip_prob: 0.3
+
+  normalize_mean: [0.485, 0.456, 0.406]
+  normalize_std: [0.229, 0.224, 0.225]

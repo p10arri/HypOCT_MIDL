@@ -485,3 +485,72 @@ class Evaluator:
         eval_metrics.update(sup_metrics)
 
         return eval_metrics
+    
+    @torch.no_grad()
+    def evaluate_full_diagnostics3d(self, model: nn.Module, dataloader: DataLoader) -> Dict[str, Any]:
+        """
+        Full diagnostic for 3D volumes (SUPERVISED3D). 
+        Ensures 1-to-1 mapping between pooled volume embeddings and patient labels.
+        """
+        logger.info(f"Executing full 3D diagnostic for {self.space.name}...")
+
+        # Collect results ensuring 1 embedding per volume
+        logits, embs, labels = self._collect_results3d(model, dataloader)
+        
+        num_classes = int(torch.unique(labels).max().item() + 1)
+        labels_np = labels.cpu().numpy()
+        
+        # Classification metrics
+        probs = torch.softmax(logits, dim=1)
+        preds = torch.argmax(logits, dim=1)
+
+        probs_np = probs.cpu().numpy()
+        preds_np = preds.cpu().numpy()          
+        
+        # Recall Diagnostics
+        # Compares volume embeddings against volume embeddings
+        res_body = self._recall_dict(embs, labels, return_dict=True)
+        recall_body = {f"body_{k}": v for k, v in res_body.items()} 
+        
+        # Compares volume logits against other volume logits
+        res_head = self._recall_dict(logits, labels, return_dict=True)
+        recall_head = {f"head_{k}": v for k, v in res_head.items()} 
+
+        # Statistical Tests on pooled embeddings
+        statistical_tests = self._perform_mann_whitney_tests(embs.cpu().numpy(), labels_np)
+
+        # Global Metrics
+        roc_stats = self._compute_roc_auc_per_class(labels_np, probs_np, prefix="")
+        class_stats = self._compute_per_class_metrics(labels_np, preds_np, prefix="")
+        global_stats = self._compute_global_metrics(labels_np, probs_np, prefix="")
+
+        return {
+            **recall_head, 
+            **recall_body,
+            **global_stats,
+            **class_stats,
+            **roc_stats,
+            **statistical_tests,
+            "raw": {"embs": embs, "labels": labels, "logits": logits}
+        }
+
+    def _collect_results3d(self, model: nn.Module, dataloader: DataLoader) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """
+        Handles the list-of-tensors output from volume_collate_fn.
+        """
+        model.eval()
+        all_logits, all_embs, all_targets = [], [], []
+
+        for batch in dataloader:
+            images = batch['img']  # List of [Slices, C, H, W]
+            targets = batch["label"] # [Batch_Size]
+
+            for vol, target in zip(images, targets):
+                vol = vol.to(self.device)
+                output = model(vol)
+                
+                all_logits.append(output['logits'].cpu())
+                all_embs.append(output['embeddings'].cpu())
+                all_targets.append(target.view(1).cpu())
+
+        return torch.cat(all_logits, dim=0), torch.cat(all_embs, dim=0), torch.cat(all_targets, dim=0)

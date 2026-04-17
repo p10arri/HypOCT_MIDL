@@ -4,22 +4,22 @@
 set -e
 
 declare -A SEARCH_MAP
-SEARCH_MAP=( ["normal"]="aug_search_normal" ["oct_normal"]="aug_search_octnormal" )
+SEARCH_MAP=( ["normal"]="aug_search_normal") #["oct_normal"]="aug_search_octnormal" )
 
 for AUG in "${!SEARCH_MAP[@]}"
 do
+    EXPERIMENT="GridSearch_Baseline_${AUG}"
     SEARCH_CONFIG=${SEARCH_MAP[$AUG]}
     
     python gridsearch/gridsearch.py --multirun \
         results_path=gridsearch/results/ \
-        augmentations=$AUG \
         hydra/sweeper=$SEARCH_CONFIG \
         space=euclidean \
         model=vit \
-        experiment="GridSearch_Baseline_${AUG}" \
-        wandb.run_name="GridSearch_Baseline_${AUG}" \
+        experiment=$EXPERIMENT \
+        wandb.run_name=$EXPERIMENT \
         stage_name=end-to-end \
-        trainer.epochs=150 \
+        trainer.epochs=200 \
         trainer.eval_frequency=5 \
         optimizer.lr=0.0001 \
         optimizer.weight_decay=0 \

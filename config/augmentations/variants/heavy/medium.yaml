@@ -1,0 +1,26 @@
+name: heavy
+_transform_class_: "HeavyAugmentations"
+variant: medium
+
+parameters:
+  image_size: ${data.image_size}
+
+  crop_scale: [0.6, 1.0]
+  horizontal_flip_prob: 0.5
+
+  color_jitter_prob: 0.6
+  brightness: 0.25
+  contrast: 0.25
+  saturation: 0.15
+  hue: 0.05
+
+  grayscale_prob: 0.1
+
+  gaussian_blur_prob: 0.6
+  gaussian_blur_prob_prime: 0.05
+
+  solarization_prob: 0.0
+  solarization_prob_prime: 0.1
+
+  normalize_mean: [0.485, 0.456, 0.406]
+  normalize_std: [0.229, 0.224, 0.225]

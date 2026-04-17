@@ -3,9 +3,8 @@
 # Exit immediately if a command fails
 set -e
 
-
 declare -A SEARCH_MAP
-SEARCH_MAP=( ["oct_heavy"]="aug_search_octheavy" ["heavy"]="aug_search_heavy" )
+SEARCH_MAP=( ["oct_heavy"]="aug_search_octheavy"  ["heavy"]="aug_search_heavy" )
 
 for AUG in "${!SEARCH_MAP[@]}"
 do
@@ -15,7 +14,6 @@ do
     python gridsearch/gridsearch.py --multirun \
         results_path=gridsearch/results/ \
         hydra/sweeper=$SEARCH_CONFIG \
-        augmentations=$AUG \
         space=euclidean \
         model=vit \
         experiment=$EXPERIMENT \
@@ -24,7 +22,7 @@ do
         trainer.eval_frequency=5 \
         optimizer.lr=0.0001 \
         optimizer.weight_decay=0 \
-        optimizer.warmup_epochs=300 \
+        optimizer.warmup_epochs=15 \
         training_mode=contrastive \
         wandb.mode=online
 

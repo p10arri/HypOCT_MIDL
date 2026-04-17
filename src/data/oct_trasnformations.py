@@ -548,6 +548,7 @@ class TranslatedCenterCrop(RandomizableTransform):
             transl = self.translation(img)
             res = self.center_crop(transl)
             return torch.clamp(res, 0.0, 1.0)
+        img = self.center_crop(img) # always crop to keep consistency
         return img
     
 

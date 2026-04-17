@@ -126,6 +126,7 @@ class NormalAugmentations:
                 image_size,
                 scale=tuple(crop_scale),
                 interpolation=InterpolationMode.BICUBIC,
+                ratio=(1.0, 1.0)
             ),
             RandomHorizontalFlip(p=horizontal_flip_prob),
             ToTensor(),
@@ -186,7 +187,7 @@ class HeavyAugmentations:
         shared = [
             ToPILImage(),
             Lambda(lambda x: x.convert('RGB')),
-            RandomResizedCrop(image_size, scale=tuple(crop_scale), interpolation=InterpolationMode.BICUBIC),
+            RandomResizedCrop(image_size, scale=tuple(crop_scale), interpolation=InterpolationMode.BICUBIC, ratio=(1.0, 1.0)),
             RandomHorizontalFlip(p=horizontal_flip_prob),
             RandomApply([ColorJitter(brightness, contrast, saturation, hue)], p=color_jitter_prob),
             RandomGrayscale(p=grayscale_prob),
@@ -305,7 +306,7 @@ class OCTHeavyAugmentations:
         crop_chooser = RandomChoice([
             TranslatedCenterCrop(size=image_size, horiz_translation=crop_horiz_translation, 
                                  vert_translation=crop_vert_translation, prob=crop_prob_translation),
-            RandomResizedCrop(size=image_size, scale=tuple(crop_resized_scale), antialias=True)
+            RandomResizedCrop(size=image_size, scale=tuple(crop_resized_scale), antialias=True, ratio=(1.0, 1.0))
         ], p=crop_weights)
 
         # Sharpness
