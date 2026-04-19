@@ -9,11 +9,11 @@ declare -A SEARCH_MAP
 # SPACES = ("euclidean" "spherical" "hyperbolic")
 # SEARCH_MAP=(  ["heavy"]="aug_search_heavy" ["oct_heavy"]="aug_search_octheavy" )
 
-SPACES=("hyperbolic")
-SEARCH_MAP=(["oct_heavy"]="aug_search_octheavy_hyperbolic")
+SPACES=("euclidean")
+SEARCH_MAP=(["oct_heavy"]="aug_search_heavy")
 
-LR="1e-4"
-WD="1e-2"
+LR=1e-4 # euclidean: 1e-4 hyperbolic:"1e-4"
+WD=0 # euclidean: 0 hyperbolic:"1e-2"
 
 
 for SPACE  in "${SPACES[@]}"; do
