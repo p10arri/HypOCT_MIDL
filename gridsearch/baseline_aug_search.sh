@@ -4,7 +4,7 @@
 set -e
 
 declare -A SEARCH_MAP
-SEARCH_MAP=( ["normal"]="aug_search_normal") #["oct_normal"]="aug_search_octnormal" )
+SEARCH_MAP=( ["normal"]="aug_search_normal" ["oct_normal"]="aug_search_octnormal" )
 
 for AUG in "${!SEARCH_MAP[@]}"
 do

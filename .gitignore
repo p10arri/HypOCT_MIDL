@@ -21,6 +21,7 @@ results/**/*
 !results/plots/
 !results/evaluation_summary.csv
 !results/evaluation_summary3d.csv
+!gridsearch/results/data_plots/
 
 gridsearch/results/
 multirun/

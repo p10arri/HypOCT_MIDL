@@ -1,0 +1,17 @@
+name: oct_normal
+variant: superheavy
+_transform_class_: "OCTNormalAugmentations"
+
+parameters:
+  image_size: ${data.image_size}
+
+  affine_rotation_degrees: 10.0
+  affine_translation_factor: [0.15, 0.15]
+  affine_scale_range: [0.7, 1.3]
+  affine_shear_degrees: 10.0
+
+  random_rotation_degrees: 45.0
+  horizontal_flip_prob: 0.6
+
+  normalize_mean: [0.485, 0.456, 0.406]
+  normalize_std: [0.229, 0.224, 0.225]
