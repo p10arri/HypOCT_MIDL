@@ -1,11 +1,30 @@
+**/__pycache__/
+**/**/__pycache__/
+*.pyc
+
+# Block all model weights and large binaries
+*.pt
+*.pth
+*.bin
+*.npz
+
+
 .private/
 legacy/
 OPTIMA/processed/nineclasses/test/
 OPTIMA/processed/nineclasses/val/
 OPTIMA/processed/nineclasses/train/
+
+OPTIMA/processed/nineclasses3D_TEST/
+
 OPTIMA/processed/nineclasses3D/test/
 OPTIMA/processed/nineclasses3D/val/
 OPTIMA/processed/nineclasses3D/train/
+
+OPTIMA/processed/nineclasses3D_full/test/
+OPTIMA/processed/nineclasses3D_full/val/
+OPTIMA/processed/nineclasses3D_full/train/
+
 wandb/
 
 # Ignore hydra configs and models
@@ -16,15 +35,23 @@ wandb/
 
 # Ignore all experiments results
 results/**/*
+results_final/**/*
 
 # Allow test results
 !results/plots/
 !results/evaluation_summary.csv
 !results/evaluation_summary3d.csv
-!gridsearch/results/data_plots/
+
+!results_new/plots/
+!results_new/evaluation_summary.csv
+!results_new/evaluation_summary3d.csv
 
 gridsearch/results/
 multirun/
+
+!gridsearch/results/data_plots/
+
+
 
 
 

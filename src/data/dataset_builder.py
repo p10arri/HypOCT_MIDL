@@ -56,7 +56,7 @@ class DatasetSaver(ABC):
     def _get_output_columns(self) -> List[str]: pass
 
     def check_preprocessed_data_saved(self) -> bool:
-        base = PROCESSED_DATA_DIR / self.dataset_name
+        base = self._get_save_path()
         # Use DatasetSplit enum for check
         return all((base / f"{split.value}.csv").exists() for split in DatasetSplit)
 
@@ -379,9 +379,29 @@ class NineClasses3dDatasetSaver(NineClassesDatasetSaver):
             volume = np.expand_dims(volume, axis=0)
         return volume
 
+    def _get_volume_and_metadata(self, path: str):
+        dicom_file = dicom.dcmread(path)
+        
+        # Access Spacing Between Slices (0018, 0088)
+        # Default to a sensible value if missing (e.g., 0.12)
+        slice_spacing = float(dicom_file.get("SpacingBetweenSlices", 0.12))
+        
+        if 'SamplesPerPixel' not in dicom_file:
+            dicom_file.SamplesPerPixel = 1
+        
+        try:
+            volume = dicom_file.pixel_array
+            if len(volume.shape) == 2:
+                volume = np.expand_dims(volume, axis=0)
+        except Exception as e:
+            raise ValueError(f"DICOM read failed: {e}")
+            
+        return volume, slice_spacing
+
     def save_dataset(self):
         data_splits = self._load_raw_data()
-        
+        target_depth_mm = 3.0 # The physical depth wanted
+
         for split_enum, df in zip(DatasetSplit, data_splits):
             save_path = self._get_save_path() / split_enum.value
             os.makedirs(save_path, exist_ok=True)
@@ -397,12 +417,21 @@ class NineClasses3dDatasetSaver(NineClassesDatasetSaver):
                     image_path = row["sample_path"]
                     try:
                         # volume [N, H, W]
-                        volume = self._get_image(image_path) # unnormalized volume
+                        volume, spacing = self._get_volume_and_metadata(row["sample_path"])
                         n_frames = volume.shape[0]
                         
-                        for frame_idx in range(n_frames):
-                            img = volume[frame_idx]
-                            
+                        # Calculate how many slices make up 3mm
+                        slices_needed = int(np.round(target_depth_mm / spacing))
+                        
+                        # Center-crop range
+                        center_idx = n_frames // 2
+                        start_idx = max(0, center_idx - (slices_needed // 2))
+                        end_idx = min(n_frames, start_idx + slices_needed)
+
+                        # Extract the 3mm sub-volume
+                        relevant_volume = volume[start_idx:end_idx]
+
+                        for frame_idx, img in enumerate(relevant_volume):                          
                             # Normalize slice-wise
                             img = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX)
                             img = np.uint8(img)
@@ -415,8 +444,9 @@ class NineClasses3dDatasetSaver(NineClassesDatasetSaver):
                             
                             row_out = row.copy()
                             row_out["img"] = str(full_img_path)
-                            row_out["n_frames"] = n_frames 
+                            row_out["n_frames"] = len(relevant_volume) # Total in 3mm crop 
                             row_out["slice_idx"] = frame_idx 
+                            row_out["spacing"] = spacing
 
                             self._append_to_csv_file(csv_name, row_out)
                             np.savez(full_img_path, img=img)
@@ -434,7 +464,8 @@ class VolumeFlexDataset(Dataset):
     def __init__(self, data: pd.DataFrame, transform: Optional[Callable] = None):
         self.data = data
         self.transform = transform if transform else self.get_transform()
-        self.volume_groups = self.data.groupby("FileSetId") # FileSetId is unique for each volume
+         # Unique FileSetId for each volume
+        self.volume_groups = self.data.groupby("FileSetId")
         self.volume_names = list(self.volume_groups.groups.keys())
 
     def __len__(self):
@@ -457,31 +488,21 @@ class VolumeFlexDataset(Dataset):
         slice_paths = group["img"].tolist()
         label_int = int(group["label_int"].iloc[0]) # All slices MUST have same label
 
-        slices = []
-        for path in slice_paths:
-            img = np.load(path)["img"]
+        # Load all slices into a single NumPy volume [Slices, H, W]
+        volume_np = np.stack([np.load(p)["img"] for p in slice_paths])
 
-            if self.transform:
-                img = self.transform(img)
-
-            if isinstance(img, torch.Tensor):
-                # If tensor, ensure it has a channel dim [1, H, W]
-                if img.ndim == 2:
-                    img = img.unsqueeze(0)
-                slices.append(img.float())
-            else:
-                # If numpy array convert to tensor
-                slices.append(torch.from_numpy(img).float().unsqueeze(0))
+        if self.transform:
+            volume_tensor = self.transform(volume_np)
+        else:
+            volume_tensor = torch.from_numpy(volume_np).float().unsqueeze(1)
         
-        # Stack slices: Output shape [N_slices, C, H, W]
-        volume_tensor = torch.stack(slices) 
         
         return {
-            "volume": volume_tensor,
-            "label": torch.tensor(label_int, dtype=torch.long),
-            "file_set_id": vol_id,
-            "n_slices": len(slices)
-        }
+        "volume": volume_tensor, # list of 2 volumes if Contrastive
+        "label": torch.tensor(label_int, dtype=torch.long),
+        "file_set_id": vol_id,
+        "n_slices": len(slice_paths)
+    }
     
 
 def volume_collate_fn(batch):
@@ -489,8 +510,19 @@ def volume_collate_fn(batch):
     Handle volumes with different slice counts per (unique) patient.
     Returns a list of tensors for volumes to avoid padding overhead.
     """
+    # Check if we are in contrastive mode
+    is_contrastive = isinstance(batch[0]['volume'], (list, tuple))
+    
+    if is_contrastive:
+        # Separate view 1 and view 2 for the whole batch
+        view1 = [item['volume'][0] for item in batch]
+        view2 = [item['volume'][1] for item in batch]
+        imgs = [view1, view2]
+    else:
+        imgs = [item['volume'] for item in batch]
+
     return {
-        "img": [item['volume'] for item in batch],
+        "img": imgs,
         "label": torch.tensor([item['label'] for item in batch]),
         "ids": [item['file_set_id'] for item in batch],
         "n_slices": [item['n_slices'] for item in batch]

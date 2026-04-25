@@ -7,7 +7,7 @@ from scipy import stats
 
 from loguru import logger
 from pathlib import Path
-from sklearn.metrics import accuracy_score, f1_score, roc_auc_score, recall_score, roc_auc_score, confusion_matrix
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score, recall_score, roc_auc_score, confusion_matrix, balanced_accuracy_score
 from src.utils.enums import Space, TrainingMode, NineClassesLabel
 
 from geoopt.manifolds import PoincareBall
@@ -153,6 +153,7 @@ class Evaluator:
 
         return {
             f"{prefix}accuracy": accuracy_score(y_true, y_pred),
+            f"{prefix}balanced_accuracy": balanced_accuracy_score(y_true, y_pred),
             f"{prefix}f1_macro": f1_score(y_true, y_pred, average="macro"),
             f"{prefix}f1_weighted": f1_score(y_true, y_pred, average="weighted"),
             f"{prefix}recall_per_class": per_class_recall,
@@ -419,13 +420,13 @@ class Evaluator:
 
         return torch.cat(all_logits), torch.cat(all_embs), torch.cat(all_targets)
     
-    def save_baseline_metrics(self, results: Dict[str, Any], path: str | Path):
+    def save_supervised_metrics(self, results: Dict[str, Any], path: str | Path):
         """
         Extracts the confusion matrix from results, normalizes it, and saves it.
         Only performs the save if the current space is EUCLIDEAN.
         """
         if self.space != Space.EUCLIDEAN:
-            logger.info(f"Skipping baseline save: Current space is {self.space.name}, not EUCLIDEAN.")
+            logger.info(f"Skipping supervised save: Current space is {self.space.name}, not EUCLIDEAN.")
             return
 
         if "confusion_matrix" not in results:
@@ -438,14 +439,19 @@ class Evaluator:
         path.parent.mkdir(parents=True, exist_ok=True)
         
         np.save(path, cm)
-        logger.success(f"Successfully saved normalized Euclidean baseline to {path}")
+        logger.success(f"Successfully saved normalized Euclidean supervised to {path}")
 
     ## ----- 3D DATA EVALUATING -----
     @torch.no_grad()
     def run3d(self, model: nn.Module, loader: DataLoader, loss_fn: nn.Module) -> Dict[str, Any]:
-        if self.training_mode != TrainingMode.SUPERVISED3D:
+        if self.training_mode != TrainingMode.SUPERVISED3D and self.training_mode != TrainingMode.CONTRASTIVE3D:
             raise NotImplementedError(f"3D Eval not implemented for {self.training_mode}. Only valid for SUPERVISED3D")
 
+        if self.training_mode == TrainingMode.CONTRASTIVE3D:
+            # Do not evaluate on contrastive training mode (too much memory). Track training loss
+            eval_metrics = {}
+            return eval_metrics 
+        
         model.eval()
 
         all_outputs = []
@@ -458,12 +464,11 @@ class Evaluator:
             images = batch['img'] 
             targets = batch["label"].to(self.device)
 
-            batch_logits = []
-            for vol in images:
-                vol = vol.to(self.device)
-                outputs = model(vol)
-                out = outputs['logits']
-                batch_logits.append(out)
+            # Parallelize: Process all volumes in the batch at once
+            batch_logits = [
+                model(vol.to(self.device, non_blocking=True))['logits'] 
+                for vol in images
+            ]
 
             all_logits = torch.cat(batch_logits, dim=0)
             loss, _ = loss_fn(all_logits, targets)

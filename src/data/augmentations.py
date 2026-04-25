@@ -58,6 +58,21 @@ def get_augmentations(cfg):
 #                                       ConvertImageDtype(torch.float32),
 #                                       Normalize(*NORM)])
 
+class ZScoreNormalize:
+    """
+    Per-image z-normalization: (x - mean) / std
+    """
+    def __init__(self, eps=1e-6):
+        self.eps = eps
+
+    def __call__(self, x: torch.Tensor):
+        # x shape: [C, H, W]
+        mean = x.mean(dim=(1, 2), keepdim=True)
+        std = x.std(dim=(1, 2), keepdim=True)
+        return (x - mean) / (std + self.eps)
+    
+# NOTE: normalize_mean or normalize_std parameters are integrated but not implemented.Class ZScoreNormalize used instead. Kept for consistency with GridSearch experiments.
+
 class OCTNormalAugmentations(object):
     def __init__(self, 
                 image_size: int = 224, 
@@ -96,10 +111,7 @@ class OCTNormalAugmentations(object):
             RandomHorizontalFlip(p=horizontal_flip_prob),
             # Convert to Tensor and apply normalization
             ToTensor(),
-            Normalize(
-                mean=normalize_mean,  
-                std=normalize_std, 
-                )
+            ZScoreNormalize()
         ])
     
     def __call__(self, sample):
@@ -130,7 +142,7 @@ class NormalAugmentations:
             ),
             RandomHorizontalFlip(p=horizontal_flip_prob),
             ToTensor(),
-            Normalize(mean=normalize_mean, std=normalize_std),
+            ZScoreNormalize(),
         ])
     
     def __call__(self, sample):
@@ -197,14 +209,14 @@ class HeavyAugmentations:
             GaussianBlurProbabilistic(p=gaussian_blur_prob),
             Solarization(p=solarization_prob),
             ToTensor(),
-            Normalize(mean=normalize_mean, std=normalize_std),
+            ZScoreNormalize(),
         ])
         
         self.transform_prime = Compose(shared + [
             GaussianBlurProbabilistic(p=gaussian_blur_prob_prime),
             Solarization(p=solarization_prob_prime),
             ToTensor(),
-            Normalize(mean=normalize_mean, std=normalize_std),
+            ZScoreNormalize(),
         ])
 
     def __call__(self, sample):
@@ -229,7 +241,7 @@ class TestTransform:
             Resize(resize_dim, interpolation=InterpolationMode.BICUBIC),
             CenterCrop(image_size),
             ToTensor(),
-            Normalize(mean=normalize_mean, std=normalize_std),
+            ZScoreNormalize(),
         ])
 
     def __call__(self, sample):
@@ -364,7 +376,7 @@ class OCTHeavyAugmentations:
             IntensityPerturbation(scale=tuple(intensity_scale), shift=tuple(intensity_shift), prob=intensity_prob),
             RandomSolarize(threshold=solarize_threshold, p=solarize_prob),
             GammaAdjust(gamma_factor_min=gamma_factor_min, gamma_factor_max=gamma_factor_max, prob=gamma_prob),
-            Normalize(mean=norm_mean, std=norm_std),
+            ZScoreNormalize(),
             ConvertImageDtype(torch.float32)
         ])
 

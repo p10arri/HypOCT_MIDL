@@ -92,11 +92,19 @@ class Visualizer:
         
         if self.space == Space.HYPERBOLIC:
             embs_2d = self.project_to_poincare(embs_2d)
-            self._setup_circular_boundary(ax, is_poincare=True)
+            r = np.linalg.norm(embs_2d, axis=1)
+            zoom_radius = np.max(r)
+            self._setup_circular_boundary(ax, radius=zoom_radius)
         elif self.space == Space.SPHERICAL:
-            norms = np.linalg.norm(embs_2d, axis=1, keepdims=True)
-            embs_2d = embs_2d / (norms + 1e-8) # Project to unit circle boundary
-            self._setup_circular_boundary(ax, is_poincare=False)
+            # Min-Max Normalization
+            min_vals = embs_2d.min(axis=0, keepdims=True)
+            max_vals = embs_2d.max(axis=0, keepdims=True)
+
+            embs_2d = 2 * (embs_2d - min_vals) / (max_vals - min_vals + 1e-8) - 1
+            # Scale max
+            max_norms = np.max(np.linalg.norm(embs_2d, axis=1, keepdims=True))
+            embs_2d = embs_2d / (max_norms + 1e-8) 
+            self._setup_circular_boundary(ax)
 
         class_names_list = NineClassesLabel.to_name(labels)
         df_plot = pd.DataFrame({
@@ -114,12 +122,24 @@ class Visualizer:
         fig, ax = plt.subplots(figsize=(12, 10))
         
         if self.space == Space.HYPERBOLIC:
+            # print("[DEBUG] max norm before proj:", np.linalg.norm(embs_2d, axis=1).max())
             embs_2d = self.project_to_poincare(embs_2d)
-            self._setup_circular_boundary(ax, is_poincare=True)
+            # print("[DEBUG] max norm after proj:", np.linalg.norm(embs_disk, axis=1).max())
+            r = np.linalg.norm(embs_2d, axis=1)
+            zoom_radius = np.max(r)
+            self._setup_circular_boundary(ax, radius=zoom_radius)
+
         elif self.space == Space.SPHERICAL:
-            norms = np.linalg.norm(embs_2d, axis=1, keepdims=True)
-            embs_2d = embs_2d / (norms + 1e-8)
-            self._setup_circular_boundary(ax, is_poincare=False)
+            # Min-Max Normalization
+            min_vals = embs_2d.min(axis=0, keepdims=True)
+            max_vals = embs_2d.max(axis=0, keepdims=True)
+
+            embs_2d = 2 * (embs_2d - min_vals) / (max_vals - min_vals + 1e-8) - 1
+            
+            # Scale max
+            max_norms = np.max(np.linalg.norm(embs_2d, axis=1, keepdims=True))
+            embs_2d = embs_2d / (max_norms + 1e-8) 
+            self._setup_circular_boundary(ax)
 
         # Logic for AMD Merging
         original_names = NineClassesLabel.to_name(labels)
@@ -137,13 +157,16 @@ class Visualizer:
         
         self._finalize_plot(ax, path, title)
 
-    def _setup_circular_boundary(self, ax, is_poincare: bool = False):
-        # Boundary is at 1/sqrt(c) for Poincare, 1.0 for Spherical
-        radius = 1.0 / np.sqrt(self.hyp_c) if is_poincare else 1.0
-        color = 'black' if is_poincare else 'gray'
-        
-        boundary = plt.Circle((0, 0), radius, color=color, fill=False, linewidth=2, 
-                              linestyle='-' if is_poincare else '--', zorder=0)
+    def _setup_circular_boundary(self, ax, radius=1.0):
+        boundary = plt.Circle(
+                (0, 0),
+                radius,
+                color="gray",
+                fill=False,
+                linewidth=2,
+                linestyle="--",
+                zorder=0
+            )
         ax.add_patch(boundary)
         
         limit = radius * 1.1
@@ -201,15 +224,24 @@ class Visualizer:
         plt.figure(figsize=(12, 6))
         sns.set_style("whitegrid")
         
-        # Lineplot for connection, Scatterplot for markers
-        sns.lineplot(data=df, x="Class", y="ROC AUC", hue="Experiment", marker=None, alpha=0.5, legend=False)
-        ax = sns.scatterplot(data=df, x="Class", y="ROC AUC", hue="Experiment", style="Experiment", s=100, zorder=3)
-
-        plt.title(f"{title}\n{self.space.name if len(experiment_results) == 1 else 'Comparison'}", fontsize=14, fontweight='bold')
-        plt.ylim(0.45, 1.02)
-        plt.xticks(rotation=45)
-        plt.legend(title="Experiments", bbox_to_anchor=(1.05, 1), loc='upper left')
+        # Histogram
+        ax = sns.barplot(data=df, x="Class", y="ROC AUC", hue="Experiment", dodge=True)
         
+        # Add values on top of bars
+        for container in ax.containers:
+            ax.bar_label(container, fmt="%.2f", padding=3, fontsize=9, rotation=45)
+
+        plt.title(f"{title}", fontsize=18, fontweight="bold")
+        plt.ylabel("ROC AUC Score")
+        plt.xlabel("Class")
+        plt.ylim(0.0, 1.1)
+        plt.xticks(rotation=25)
+        plt.subplots_adjust(top=0.9)
+
+        plt.legend(title="Experiment", bbox_to_anchor=(1.02, 1), loc="upper left")
+
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        plt.savefig(path, bbox_inches='tight', dpi=300)
+        plt.savefig(path, bbox_inches="tight", dpi=300)
         plt.close()
+    
+    

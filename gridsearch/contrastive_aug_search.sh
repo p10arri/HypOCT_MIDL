@@ -10,7 +10,7 @@ declare -A SEARCH_MAP
 # SEARCH_MAP=(  ["heavy"]="aug_search_heavy" ["oct_heavy"]="aug_search_octheavy" )
 
 SPACES=("euclidean")
-SEARCH_MAP=(["oct_heavy"]="aug_search_heavy")
+SEARCH_MAP=(["oct_heavy"]="aug_search_octheavy")
 
 LR=1e-4 # euclidean: 1e-4 hyperbolic:"1e-4"
 WD=0 # euclidean: 0 hyperbolic:"1e-2"

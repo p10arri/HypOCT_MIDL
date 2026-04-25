@@ -2,70 +2,72 @@
 name: oct_heavy
 _transform_class_: "OCTHeavyAugmentations"
 
+# variant: superheavy
+
 parameters:
   image_size: ${data.image_size}
 
   # Geometric & Cropping
-  crop_horiz_translation: 0.2
-  crop_vert_translation: 0.2
+  crop_horiz_translation: 0.25
+  crop_vert_translation: 0.25
   crop_prob_translation: 1.0
-  crop_resized_scale: [0.2, 1.0]
+  crop_resized_scale: [0.15, 1.0]
   crop_weights: [0.2, 0.8]
 
   # Sharpness
   sharp_unsharp_kernelsize: 5
-  sharp_unsharp_sigma: [0.1, 2.0]
-  sharp_unsharp_prob: 0.2
-  sharp_adjust_min: 0.5
-  sharp_adjust_max: 1.5
-  sharp_adjust_prob: 0.2
+  sharp_unsharp_sigma: [0.1, 2.5]
+  sharp_unsharp_prob: 0.3
+  sharp_adjust_min: 0.4
+  sharp_adjust_max: 1.6
+  sharp_adjust_prob: 0.3
   sharp_weights: [0.6, 0.4]
 
   # Blur
   blur_median_kernelsize: 5
-  blur_median_prob: 0.0
+  blur_median_prob: 0.1
   blur_gaus_kernelsize: 5
-  blur_gaussian_sigma: [0.1, 2.0]
+  blur_gaussian_sigma: [0.1, 2.5]
   blur_scale_factor: 0.5
-  blur_downup_prob: 0.0
-  blur_weights: [1.0, 0.0, 0.0]
+  blur_downup_prob: 0.1
+  blur_weights: [0.5, 0.25, 0.25]
 
   # Histogram
   hist_num_bits: 6
-  hist_quant_prob: 0.2
+  hist_quant_prob: 0.3
   hist_clahe_gridsize: [4, 8, 16]
   hist_clahe_limit_min: 1
-  hist_clahe_limit_max: 8
-  hist_clahe_prob: 0.2
+  hist_clahe_limit_max: 10
+  hist_clahe_prob: 0.3
   hist_weights: [0.5, 0.5] # Fixed: must sum to 1.0 for RandomChoice
 
   # Noise (Speckle)
   shape_param_min: 1
-  shape_param_max: 3
+  shape_param_max: 4
   speckle_scale_param_min: 0.1
-  speckle_scale_param_max: 0.3
+  speckle_scale_param_max: 0.4
   speckle_depth_factor_min: 1
-  speckle_depth_factor_max: 2
-  speckle_intensity_factor_min: 0.8
-  speckle_intensity_factor_max: 1.1
-  speckle_prob: 0.1
+  speckle_depth_factor_max: 3
+  speckle_intensity_factor_min: 0.7
+  speckle_intensity_factor_max: 1.3
+  speckle_prob: 0.15
 
   # Color & Intensity Adjustments
   flip_prob: 0.5
-  brightness_factor_min: 0.5
-  brightness_factor_max: 1.5
-  brightness_prob: 0.25
-  contrast_factor_min: 0.5
-  contrast_factor_max: 1.5
-  contrast_prob: 0.25
-  intensity_scale: [0.9, 1.1]
-  intensity_shift: [-0.1, 0.1]
-  intensity_prob: 0.25
-  gamma_factor_min: 0.5
-  gamma_factor_max: 1.5
-  gamma_prob: 0.2
+  brightness_factor_min: 0.4
+  brightness_factor_max: 1.6
+  brightness_prob: 0.3
+  contrast_factor_min: 0.4
+  contrast_factor_max: 1.6
+  contrast_prob: 0.3
+  intensity_scale: [0.8, 1.2]
+  intensity_shift: [-0.15, 0.15]
+  intensity_prob: 0.3
+  gamma_factor_min: 0.4
+  gamma_factor_max: 1.6
+  gamma_prob: 0.3
   solarize_threshold: 0.42
-  solarize_prob: 0.3
+  solarize_prob: 0.4
 
   # Normalization
   norm_mean: 0.485

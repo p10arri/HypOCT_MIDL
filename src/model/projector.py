@@ -12,120 +12,84 @@ import math
 from src.model.transformer import Transformer
 from src.utils.enums import Space
 
-class EuclideanHead(nn.Module):
-    def __init__(self, embed_dim: int, num_classes: int):
+
+class EuclideanProjector(nn.Module):
+    """
+    Identity projection: x -> x
+    """
+    def __init__(self):
         super().__init__()
-        self.embed_dim = embed_dim
-        
-        self.fc = nn.Linear(embed_dim, num_classes, bias=False)
 
-    def forward(self, x: torch.Tensor):
-        logits = self.fc(x)
-        embeddings = x 
-        
-        # Centroids are the weight matrix of the linear layer
-        centroids = self.fc.weight
-
-        return {
-            "logits": logits,
-            "embeddings": embeddings,
-            "centroids": centroids
-        }
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x
     
-class SphericalHead(nn.Module):
-    def __init__(self, embed_dim: int, num_classes: int):
+class SphericalProjector(nn.Module):
+    """
+    Projects embeddings to the unit sphere: ||x||_2 = 1
+    """
+    def __init__(self, eps: float = 1e-8):
         super().__init__()
+        self.eps = eps
 
-        self.embed_dim = embed_dim
-        self.fc = nn.Linear(embed_dim, num_classes, bias=False) # Bias shifts the vectors away from the origin
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return F.normalize(x, p=2, dim=-1, eps=self.eps)
 
-    def forward(self, x):
-        # x is Euclidean
-
-        # Project embeddings to the unit sphere ||x|| = 1
-        embeddings = F.normalize(x, p=2, dim=-1, eps=1e-8)
-        
-        # Project centroids (or weights) to the unit sphere: ||w|| = 1
-        centroids = F.normalize(self.fc.weight, p=2, dim=-1, eps=1e-8)
-        
-        # Calculate Logits using the Cosine Similarity between the sample and each class.
-        logits = F.linear(embeddings, centroids)
-        return {
-            "logits": logits,
-            "embeddings": embeddings,
-            "centroids": centroids
-        }
                           
-class HyperbolicHead(nn.Module):
-    def __init__(self, embed_dim: int, num_classes: int, c: float = 1.0, clip_r: float = 2.3):
+class HyperbolicProjector(nn.Module):
+    """
+    Projects Euclidean embeddings into the Poincaré ball model.
+    """
+    def __init__(self, c: float = 1.0, clip_r: float = 2.3, eps: float = 1e-5):
         super().__init__()
         self.c = c
-        self.manifold = PoincareBall(c=c)
-        self.embed_dim = embed_dim
         self.clip_r = clip_r
-        
-        # Initialize centroids in PoincareBall
-        # Poincare and Euclidean share the same dimensionality
-        init_centroids = self.manifold.random_normal(num_classes, embed_dim, std=1e-3)
-        self.centroids = geoopt.ManifoldParameter(init_centroids, manifold=self.manifold)
+        self.eps = eps
+        self.manifold = PoincareBall(c=c)
     
-
     def project_to_ball(self, x: torch.Tensor) -> torch.Tensor:
         """
         Ensures points stay within the valid radius of the Poincare Ball.
         """
-        norm = x.norm(dim=-1, keepdim=True).clamp_min(1e-5)
+        norm = x.norm(dim=-1, keepdim=True).clamp_min(self.eps)
         # Max valid norm is slightly less than 1/sqrt(c) to avoid numerical instability
-        max_norm = (1 - 1e-5) / math.sqrt(self.c)
+        max_norm = (1.0 - self.eps) / math.sqrt(self.c)
         factor = torch.clamp(max_norm / norm, max=1.0)
         return x * factor
     
-    def forward(self, x):
-        # x is Euclidean 
-        
-        x_norm = torch.norm(x, dim=-1, keepdim=True).clamp_min(1e-5)
-        # Taha's clipping-> Threshold at 1.0/norm or use your self.clip_r logic
-        fac = torch.minimum(torch.ones_like(x_norm), self.clip_r / x_norm)
-        x_clipped = x * fac
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Euclidean clipping for stability
+        x_norm = x.norm(dim=-1, keepdim=True).clamp_min(self.eps)
+        factor = torch.minimum(torch.ones_like(x_norm), self.clip_r / x_norm)
+        x_clipped = x * factor
 
-        # Project to Poincare
+        # Map to hyperbolic manifold
         x_hyp = self.manifold.expmap0(x_clipped)
 
-        # Ensure numericall stability
+        # Ensure numerical stability
         x_hyp = self.project_to_ball(x_hyp)
 
-        # Calculate negative distances (logits) for inference
-        logits = -self.manifold.dist(
-            x_hyp.unsqueeze(1),     # [Batch, 1, Dim]
-            self.centroids.unsqueeze(0) # [1, Classes, Dim]
-        )
-        
-        return {
-            "logits": logits,
-            "embeddings": x_hyp,
-            "centroids": self.centroids
-        }
+        return x_hyp
 
 
 class Projector(nn.Module):
-    def __init__(self, space: Space, embed_dim: int, num_classes: int, curvature: float = 1.0, clip_r: float = 1.0):
+    def __init__(self, space: Space, curvature: float = 1.0, clip_r: float = 1.0):
         super().__init__()
         self.space_type = space
 
         if space == Space.HYPERBOLIC:
-            self.head = HyperbolicHead(embed_dim, num_classes, clip_r=clip_r, c=curvature)
+            self.projector =  HyperbolicProjector(c=curvature, clip_r=clip_r)
         elif space == Space.SPHERICAL:
-            self.head = SphericalHead(embed_dim, num_classes)
+            self.projector = SphericalProjector()
         elif space == Space.EUCLIDEAN:
-            self.head = EuclideanHead(embed_dim, num_classes)
+            self.projector = EuclideanProjector()
         else:
             raise ValueError(f"Unsupported space: {space}")
 
     def forward(self, x):
-        return self.head(x)
+        return self.projector(x)
 
     @property
     def manifold(self):
         """Helper to access the manifold for Riemannian optimization if needed."""
-        return getattr(self.head, 'manifold', None)
+        return getattr(self.projector, 'manifold', None)
 

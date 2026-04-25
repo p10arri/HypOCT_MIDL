@@ -12,7 +12,7 @@ grad_clip: 1.0
 device: "cuda"
 
 # TRAINING MODE
-training_mode: "contrastive" # options: supervised, contrastive, supervised3d and simsiam (not implemented yet)
+training_mode: "contrastive" # options: supervised, contrastive, supervised3d, contrastive3d and simsiam (not implemented yet)
 
 # DATA
 data:
@@ -31,6 +31,7 @@ optimizer:
   lr: 1e-4
   weight_decay: 0.
   warmup_epochs: 15
+  riemannian: False # In Trainer linear_eval:  Only usefull for Hyperbolic Linear Evaluation
 
 # TRAINER
 trainer:
@@ -42,6 +43,7 @@ trainer:
 # STAGE
 stage_map:
   contrastive: "pretrain"
+  contrastive3d: "pretrain3d"
   supervised: "linear_eval"
   supervised3d: "linear_eval3d"
   simsiam: "pretrain"
@@ -50,7 +52,7 @@ stage_map:
 stage_name: ${stage_map.${training_mode}}
 
 # ------------------ Paths ----------------
-results_path: results/
+results_path: results_final/
 model_path: ${hydra:run.dir}/${stage_name}/models
 logs_path: ${hydra:run.dir}/${stage_name}/logs
 

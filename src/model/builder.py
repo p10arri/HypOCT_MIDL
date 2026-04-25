@@ -4,21 +4,33 @@ from loguru import logger
 from typing import List, Union, Optional
 from src.model.transformer import Transformer
 from src.model.projector import Projector
+from src.model.classifier import Classifier
 from src.model.pooler import VolumeMeanPooler
-from src.utils.enums import Space
+from src.utils.enums import Space, TrainingMode
 
 class GeometricModel(nn.Module):
     """
     A  wrapper that connects the Transformer to a Geometric Projector head.
     """
-    def __init__(self, backbone: nn.Module, head: nn.Module):
+    def __init__(self, backbone: nn.Module, projector: nn.Module, classifier: Optional[nn.Module] = None):
         super().__init__()
         self.backbone = backbone
-        self.head = head
+        self.projector = projector
+        self.classifier = classifier
 
     def forward(self, x: torch.Tensor):
         features = self.backbone(x)
-        output_dict = self.head(features)
+        embeddings = self.projector(features)
+
+        # base output
+        output_dict = {
+            "embeddings": embeddings,
+            "features": features
+        }
+        # Only run classification if the head exists and we aren't explicitly skipping it
+        if self.classifier is not None:
+            class_out = self.classifier(embeddings)
+            output_dict.update(class_out) # Merges logits and centroids into dict
         return output_dict
 
 def build_model(cfg, num_classes: int) -> nn.Module:
@@ -27,30 +39,38 @@ def build_model(cfg, num_classes: int) -> nn.Module:
         pretrained=cfg.model.pretrained,
     )
 
-    input_dim = backbone.num_features
+    training_mode = TrainingMode(cfg.training_mode)
+    space_type = Space(cfg.space.name)
+    curvature = cfg.space.get("curvature", 1.0)
 
-    head = Projector(
-        space=Space(cfg.space.name),
-        embed_dim=input_dim,
-        num_classes=num_classes,
-        curvature=cfg.space.get("curvature", 1.0),
-        clip_r=cfg.space.get("clip_radius", 2.3)
-    )
+    projector = Projector(
+                    space=space_type,
+                    curvature=curvature,
+                    clip_r=cfg.space.get("clip_radius", 2.3)
+                )
 
-    model = GeometricModel(backbone, head)
-    return model
+    classifier = None
+    if training_mode != TrainingMode.CONTRASTIVE:
+        classifier = Classifier(
+            space=space_type,
+            embed_dim=backbone.num_features,
+            num_classes=num_classes,
+            curvature=cfg.space.get("curvature", 1.0)
+        )
+    return GeometricModel(backbone, projector, classifier)
 
 
 class GeometricModel3d(nn.Module):
     """
     A  wrapper that connects the Transformer to a Geometric Projector head.
     """
-    def __init__(self, backbone: nn.Module, pooler: nn.Module, head: nn.Module):
+    def __init__(self, backbone: nn.Module, pooler: nn.Module, projector: nn.Module, classifier:Optional[nn.Module] = None):
         super().__init__()
         self.backbone = backbone
         self.pooler = pooler 
-        self.head = head
-
+        self.projector = projector
+        self.classifier = classifier
+    
     def forward(self, x: Union[torch.Tensor, List[torch.Tensor]], n_slices: Optional[torch.Tensor] = None):
         """
         Args:
@@ -60,15 +80,29 @@ class GeometricModel3d(nn.Module):
         s = x.shape[0] if n_slices is None else n_slices
         # Input: [S, C, H, W] -> Output: [S, Embed_Dim]
         slice_features = self.backbone(x)
-        
-        # Pool: Mean embedding of volume
-        pooled = self.pooler(slice_features, num_slices=s) # Output: [1, Embed_Dim]  
-        return self.head(pooled)
+
+         # Pool: Mean embedding of volume
+        pooled = self.pooler(slice_features, num_slices=s) # Output: [1, Embed_Dim] 
+
+        embeddings = self.projector(pooled)
+
+        # base output
+        output_dict = {
+            "embeddings": embeddings,
+            "features": slice_features,
+            "pooled": pooled,
+        }
+
+        # Only run classification if the head exists and we aren't explicitly skipping it
+        if self.classifier is not None:
+            class_out = self.classifier(embeddings)
+            output_dict.update(class_out) # Merges logits and centroids into dict
+        return output_dict
     
     def load_2d_weights(self, checkpoint_path:str, device="cpu", strict_backbone:bool =True):
         """
         Load weights from a trained 2D GeometricModel checkpoint into this 3D model.
-        It loads backbone + head weights (pooler has no params).
+        It loads backbone + projector weights (pooler has no params).
 
         Args:
             checkpoint_path: path to .pt checkpoint containing model_state_dict
@@ -80,34 +114,40 @@ class GeometricModel3d(nn.Module):
         if "model_state_dict" not in ckpt:
             raise KeyError("Checkpoint does not contain 'model_state_dict'")
 
-        state_2d = ckpt["model_state_dict"]
+        state_2d = ckpt.get("model_state_dict", ckpt)
+
+        def filter_state(prefix: str):
+            """Helper to extract and strip prefix from keys."""
+            return {k.replace(f"{prefix}.", "", 1): v 
+                    for k, v in state_2d.items() if k.startswith(f"{prefix}.")}
 
         # --- Load Backbone ---
-        backbone_state = {}
-        for k, v in state_2d.items():
-            if k.startswith("backbone."):
-                # remove the GeometricModel prefix
-                new_k = k.replace("backbone.", "", 1)
-                backbone_state[new_k] = v
-
+        backbone_state = filter_state("backbone")
         missing_b, unexpected_b = self.backbone.load_state_dict(
             backbone_state, strict=strict_backbone
         )
 
-        # --- Load Head ---
-        head_state = {}
-        for k, v in state_2d.items():
-            if k.startswith("head."):
-                new_k = k.replace("head.", "", 1)
-                head_state[new_k] = v
+        # --- Load Projector ---
+        projector_state = filter_state("projector")
+        missing_p, unexpected_p = self.projector.load_state_dict(
+            projector_state, strict=False
+        )
 
-        missing_h, unexpected_h = self.head.load_state_dict(head_state, strict=False)
+        # --- Load Classifier ---
+        missing_c, unexpected_c = [], []
+        if self.classifier is not None:
+            classifier_state = filter_state("classifier")
+            if classifier_state:
+                missing_c, unexpected_c = self.classifier.load_state_dict(
+                    classifier_state, strict=False
+                )
+
+        logger.info(f"Loaded 2D weights from {checkpoint_path}")
 
         return {
-            "missing_backbone": missing_b,
-            "unexpected_backbone": unexpected_b,
-            "missing_head": missing_h,
-            "unexpected_head": unexpected_h,
+            "backbone": {"missing": missing_b, "unexpected": unexpected_b},
+            "projector": {"missing": missing_p, "unexpected": unexpected_p},
+            "classifier": {"missing": missing_c, "unexpected": unexpected_c}
         }
         
 def build_model3d(cfg, num_classes: int) -> nn.Module:
@@ -116,19 +156,28 @@ def build_model3d(cfg, num_classes: int) -> nn.Module:
         pretrained=cfg.model.pretrained,
     )
 
-    input_dim = backbone.num_features
-
-    head = Projector(
-        space=Space(cfg.space.name),
-        embed_dim=input_dim,
-        num_classes=num_classes,
-        curvature=cfg.space.get("curvature", 1.0),
-        clip_r=cfg.space.get("clip_radius", 2.3)
-    )
-
+    training_mode = TrainingMode(cfg.training_mode)
+    space_type = Space(cfg.space.name)
+    curvature = cfg.space.get("curvature", 1.0)
+    
     pooler = VolumeMeanPooler()
 
-    model = GeometricModel3d(backbone, pooler,head)
+    projector = Projector(
+                    space=space_type,
+                    curvature=curvature,
+                    clip_r=cfg.space.get("clip_radius", 2.3)
+                )
+
+    classifier = None
+    if training_mode != TrainingMode.CONTRASTIVE3D:
+        classifier = Classifier(
+            space=space_type,
+            embed_dim=backbone.num_features,
+            num_classes=num_classes,
+            curvature=cfg.space.get("curvature", 1.0)
+        )
+
+    model = GeometricModel3d(backbone, pooler, projector, classifier)
     return model
 
 if __name__ == "__main__":

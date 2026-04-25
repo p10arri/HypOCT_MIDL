@@ -21,21 +21,20 @@ from src.utils.enums import Space, TrainingMode, NineClassesLabel
 # Values: Path to the specific .pt file
 # Baseline experiment are treated differently to others
 EXPERIMENTS_TO_EVAL = {
-    "BaselineNormal": "results/baseline_euclidean_normal_LR1e-4_WD0/end-to-end/end-to-end/models/best_model.pt",
-    "BaselineNormalLineval3D": "results/baseline_euclidean_normal_LR1e-4_WD0/linear_eval3d/linear_eval3d/models/best_model.pt",
-    "EuclideanHeavy": "results/euclidean_heavy_LR1e-4_WD1e-2/euclidean_heavy_LR1e-4_WD1e-2_LINEVAL_normal_LR1e-3_WD1e-4/linear_eval/linear_eval/models/best_model.pt",
-    "SphericalHeavy": "results/spherical_heavy_LR1e-4_WD1e-2/linear_eval/linear_eval/models/best_model.pt",
-    "HyperbolicHeavy": "results/hyperbolic_heavy_LR1e-4_WD1e-2/linear_eval/linear_eval/models/best_model.pt",
-    "EuclideanOCTHeavy": "results/euclidean_oct_heavy_LR1e-4_WD0/euclidean_oct_heavy_LR1e-4_WD0_LINEVAL_normal_LR1e-3_WD1e-4/linear_eval/linear_eval/models/best_model.pt",
-    "HyperbolicOCTHeavyLineval3D": "results/hyperbolic_oct_heavy_LR1e-3_WD1e-2/linear_eval3d/linear_eval3d/models/best_model.pt",
-    }
+    "SupervisedE2E_Normal": "results_final/SupervisedE2E_Normal/end-to-end/end-to-end/models/best_model.pt",
+    "SupervisedE2E_OCTNormal": "results_final/SupervisedE2E_OCTNormal/end-to-end/end-to-end/models/best_model.pt",
+    "EucViT": "results_final/EucViT_OCTHeavy_DotProduct/EucViT_OCTHeavy_DotProduct_LINEVAL_normal_LR1e-3/linear_eval/linear_eval/models/best_model.pt",
+    "SphViT": "results_final/SphViT_OCTHeavy/SphViT_OCTHeavy_LINEVAL_normal_LR1e-3/linear_eval/linear_eval/models/best_model.pt",
+    "HypViT": "results_final/HypViT_OCTHeavy/HypViT_OCTHeavy_LINEVAL_normal_LR1e-3/linear_eval/linear_eval/models/best_model.pt",
+    "HypViT_RiemanAdam": "results_final/HypViT_OCTHeavy/HypViT_OCTHeavy_LINEVAL_normal_LR1e-3_Riemannian/linear_eval/linear_eval/models/best_model.pt",
+ }
 # ==========================================
 
 def register_custom_resolvers():
     if not OmegaConf.has_resolver("hydra"):
         OmegaConf.register_new_resolver("hydra", lambda x: f"hydra_placeholder_{x}")
 
-def run_evaluation(display_name: str, model_path: Path, summary_csv_path: str = "results/evaluation_summary.csv"):
+def run_evaluation(display_name: str, model_path: Path, summary_csv_path: str = "results_final/evaluation_summary.csv"):
     register_custom_resolvers()
     model_path = Path(model_path)
     
@@ -126,13 +125,13 @@ def run_evaluation(display_name: str, model_path: Path, summary_csv_path: str = 
     
     
     # Baseline
-    results_root = Path("results")
-    baseline_dir = results_root / "baselines_cm"
-    is_baseline = ("baseline" in display_name.lower())
-    if is_baseline:
-        baseline_path = baseline_dir / f"baseline_cm_{display_name}.npy"
-        baseline_path.parent.mkdir(parents=True, exist_ok=True)
-        evaluator.save_baseline_metrics(results, path=baseline_path)
+    results_root = Path("results_final")
+    supervised_dir = results_root / "supervised_cm"
+    is_supervised = ("supervised" in display_name.lower())
+    if is_supervised:
+        supervised_path = supervised_dir / f"supervisede2e_cm_{display_name}.npy"
+        supervised_path.parent.mkdir(parents=True, exist_ok=True)
+        evaluator.save_supervised_metrics(results, path=supervised_path)
 
     # Save results to CSV
     metadata = {
@@ -145,7 +144,7 @@ def run_evaluation(display_name: str, model_path: Path, summary_csv_path: str = 
     save_results_to_csv(results, metadata, summary_csv_path)
 
     # Visualization
-    viz_dir = Path("results/plots") / display_name
+    viz_dir = Path("results_final/plots") / display_name
     viz_dir.mkdir(parents=True, exist_ok=True)
     
     raw_embs = results["raw"]["logits"]
@@ -172,6 +171,7 @@ def run_evaluation(display_name: str, model_path: Path, summary_csv_path: str = 
         {display_name: results}, 
         path=str(viz_dir / "roc_auc_per_class.png")
     )
+
     logger.success(f"Completed evaluation for {display_name}")
     return results
 
@@ -260,11 +260,13 @@ def run_evaluation3d(display_name: str, model_path: Path, summary_csv_path: str 
     
     info = model.load_2d_weights(checkpoint_path=str(model_path), device=device, strict_backbone=True)
 
-    # logger.debug(f"[{display_name}] Loaded 2D->3D transfer summary:")
-    # logger.debug(f"Missing backbone keys: {len(info['missing_backbone'])}")
-    # logger.debug(f"Unexpected backbone keys: {len(info['unexpected_backbone'])}")
-    # logger.debug(f"Missing head keys: {len(info['missing_head'])}")
-    # logger.debug(f"Unexpected head keys: {len(info['unexpected_head'])}")
+    logger.debug(f"[{display_name}] Loaded 2D->3D transfer summary:")
+    logger.debug(f"Missing backbone keys: {len(info['backbone']['missing'])}")
+    logger.debug(f"Unexpected backbone keys: {len(info['backbone']['unexpected'])}")
+    logger.debug(f"Missing projector keys: {len(info['projector']['missing'])}")
+    logger.debug(f"Unexpected projector keys: {len(info['projector']['unexpected'])}")
+    logger.debug(f"Missing classifier keys: {len(info['classifier']['missing'])}")
+    logger.debug(f"Unexpected classifier keys: {len(info['classifier']['unexpected'])}")
     
     model.to(device)
 
@@ -296,7 +298,7 @@ def run_evaluation3d(display_name: str, model_path: Path, summary_csv_path: str 
     save_results_to_csv(results, metadata, summary_csv_path)
 
     # Visualization
-    viz_dir = Path("results/plots") / display_name
+    viz_dir = Path("results_final/plots") / display_name
     viz_dir.mkdir(parents=True, exist_ok=True)
 
     raw_embs = results["raw"]["logits"]
@@ -328,7 +330,7 @@ def run_evaluation3d(display_name: str, model_path: Path, summary_csv_path: str 
     return results
 
 if __name__ == "__main__":
-    # csv_summary_path = "results/evaluation_summary.csv"
+    # csv_summary_path = "results_final/evaluation_summary.csv"
     # all_exp_results = {}
 
     # for display_name, model_path in EXPERIMENTS_TO_EVAL.items():
@@ -346,14 +348,15 @@ if __name__ == "__main__":
     #     comp_viz = Visualizer(space=Space.EUCLIDEAN, experiment="Comparison")
     #     comp_viz.plot_roc_auc(
     #         all_exp_results, 
-    #         path="results/plots/roc_auc_comparison.png",
+    #         path="results_final/plots/roc_auc_comparison.png",
     #         title="Global Per-Class ROC AUC Comparison"
     #     )
+
     # logger.info("Evaluation process finished.")
 
 
     ### ----- 3d -----------
-    csv_summary_path3d = "results/evaluation_summary3d.csv"
+    csv_summary_path3d = "results_final/evaluation_summary3d.csv"
     all_exp_results3d = {}
 
     for display_name, model_path in EXPERIMENTS_TO_EVAL.items():
@@ -371,7 +374,7 @@ if __name__ == "__main__":
         comp_viz = Visualizer(space=Space.EUCLIDEAN, experiment="Comparison")
         comp_viz.plot_roc_auc(
             all_exp_results3d, 
-            path="results/plots/roc_auc_comparison3d.png",
+            path="results_final/plots/roc_auc_comparison3d.png",
             title="Global Per-Class ROC AUC Comparison - Volumetric Data"
         )
     logger.info("3D Evaluation process finished.")

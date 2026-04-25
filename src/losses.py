@@ -48,9 +48,11 @@ class PairwiseCELoss(nn.Module):
             return -dist 
         else:
             # Standard Cosine Similarity for Euclidean
-            x_norm = F.normalize(x, dim=-1)
-            y_norm = F.normalize(y, dim=-1)
-            return torch.matmul(x_norm, y_norm.t())
+            # x_norm = F.normalize(x, dim=-1)
+            # y_norm = F.normalize(y, dim=-1)
+            # return torch.matmul(x_norm, y_norm.t())
+            return torch.matmul(x,y.t()) # Normalization done in the Projector
+        
     
     def forward(self, x: torch.Tensor, y: torch.Tensor) -> Tuple[torch.Tensor, Dict[str, float]]:
         bsize = x.shape[0]

@@ -15,6 +15,7 @@ import math
 from loguru import logger
 from pathlib import Path
 import wandb
+import geoopt
 
 from src.utils.enums import TrainingMode, Space, NineClassesLabel
 from src.evaluator import Evaluator
@@ -440,27 +441,28 @@ class Trainer:
    
     def toggle_backbone_freeze(self, freeze: bool):
         """
-        If freeze is True: Everything is trainable EXCEPT the head.
-        If freeze is False: Everything (including the head) is trainable.
+        If freeze is True: Everything (Backbone + Projector) is frozen except the classifier.
+        If freeze is False: Everything (including the classifier) is trainable.
         """
-        # Freeze everything
-        for param in self.model.parameters():
-            param.requires_grad = False
-            
         if freeze:
+            self.model.requires_grad_(False)     
+
             # Unfreeze ONLY the classification head
-            for param in self.model.head.parameters():
-                param.requires_grad = True
-            logger.info("MODE: Linear Evaluation. Backbone is FROZEN. Training ONLY the Head.")
+            if self.model.classifier is not None:
+                self.model.classifier.requires_grad_(True)
+                logger.info("MODE: Linear Evaluation. Backbone & Projector are FROZEN. Training ONLY the Classifier.")
+            else:
+                logger.warning("Attempted to freeze backbone, but no classifier was found to unfreeze!")
+        
         else:
             # Everything is trainable
-            for param in self.model.parameters():
-                param.requires_grad = True
-            logger.info("MODE: Everything is UNFROZEN.")
+            self.model.requires_grad_(True)
+            logger.info("MODE: Full Fine-tuning. Everything is UNFROZEN.")
 
         # Debug trainable layers
         trainable_params = [name for name, p in self.model.named_parameters() if p.requires_grad]
         logger.info(f"Actual Trainable Params: {len(trainable_params)}")
+
         for name in trainable_params:
             logger.debug(f"Training: {name}")
         
@@ -485,30 +487,42 @@ class Trainer:
         pretrained_path = Path(pretrained_path)
         if not pretrained_path.exists():
             raise FileNotFoundError(f"Pretrained weights not found at: {pretrained_path}")
+        
         checkpoint = torch.load(pretrained_path, map_location=self.device)
 
-        # Filter: keeps 9-class head (centroids) randomized
-        backbone_state = {
-            k: v for k, v in checkpoint['model_state_dict'].items() 
-            if k.startswith('backbone')
+        # Extract weigths for backbone and projector
+        pretrained_state = {
+            k:v for k,v in checkpoint['model_state_dict'].items()
+            if k.startswith('backbone') or k.startswith('projector')
         }
 
+
         # Load into model with strict=False to ignore the 'head' mismatch
-        incompatible = self.model.load_state_dict(backbone_state, strict=False)
-        logger.info(f"Successfully loaded backbone. {len(backbone_state)} tensors restored.")
+        incompatible = self.model.load_state_dict(pretrained_state, strict=False)
+
+        logger.info(f"Successfully loaded backbone. {len(pretrained_state)} tensors restored.")
         logger.debug(f"Head status: {incompatible.missing_keys}")
 
-        # Freeze the backbone
+        # Freeze everything
         self.toggle_backbone_freeze(freeze=True)
         
-        # Optimizer only tracks the head
+        # Optimizer only tracks the trainable parameters (CLASSIFIER)
         trainable_params = [p for p in self.model.parameters() if p.requires_grad]
-        self.optimizer = torch.optim.AdamW(
-            trainable_params, 
-            lr=self.cfg.optimizer.lr, 
-            weight_decay=self.cfg.optimizer.weight_decay
-        )
         
+        if getattr(self.cfg.optimizer, "riemannian", False):
+            self.optimizer = geoopt.optim.RiemannianAdam(trainable_params,
+                                                    lr=self.cfg.optimizer.lr,
+                                                    weight_decay=0.0,
+                                                    stabilize=10
+                                                    )
+
+        else:
+            self.optimizer = torch.optim.AdamW(
+                    trainable_params, 
+                    lr=self.cfg.optimizer.lr, 
+                    weight_decay=self.cfg.optimizer.weight_decay
+                )
+
         self.train(num_epochs)
         
         if self.wandb and finish_wandb_run:
@@ -521,40 +535,88 @@ class Trainer:
         self.model.train()
         batch = self._move_batch_to_device(batch)
         
-        # Unpack: images is a List[Tensor] os size [Slices, C, H, W]
+        # Unpack: images is a List[Tensor] of size [Slices, C, H, W]
         images = batch['img'] 
         targets = batch['label'] # [Batch_Size]
 
         self.optimizer.zero_grad()
-
-        batch_logits = []
-        for vol in images:
-            # vol is [C, H, W]
-            outputs_dict = self.model(vol)
-            logits = outputs_dict['logits']
-            batch_logits.append(logits)
-
-        all_logits = torch.cat(batch_logits, dim=0)
-        loss, stats = self.loss_fn(all_logits, targets)
-        outputs_for_norm = all_logits
-
-        loss.backward()
         
+        total_loss = 0.0
+        batch_stats = {}
+        all_outputs_for_stats = []
+        
+        # Contrastive Mode
+        # images is List[List[Tensor]]: [[v1_vol1, v1_vol2, ...], [v2_vol1, v2_vol2, ...]]
+        if self.training_mode == TrainingMode.CONTRASTIVE3D:
+            vol_list_1 = images[0]
+            vol_list_2 = images[1]
+            num_volumes = len(vol_list_1)
+            
+            z1_embeddings = []
+            z2_embeddings = []
+
+            # Memory efficient volume iteration
+            for i in range(num_volumes):
+                v1 = vol_list_1[i]
+                v2 = vol_list_2[i]
+                logger.debug(f"DEBUG: Vol {i} raw shape (Expected [Slices, H, W]): {v1.shape}")
+
+                z1 = self.model(vol_list_1[i])['embeddings'] # [1, D]
+                z2 = self.model(vol_list_2[i])['embeddings'] # [1, D]
+                z1_embeddings.append(z1)
+                z2_embeddings.append(z2)
+            
+            all_z1 = torch.cat(z1_embeddings, dim=0)
+            all_z2 = torch.cat(z2_embeddings, dim=0)
+
+            loss, batch_stats = self.loss_fn(all_z1, all_z2)
+            loss.backward()
+        
+        # Supervised Mode
+        # images is List[Tensor]: [vol1, vol2, vol3, ...]
+        elif self.training_mode == TrainingMode.SUPERVISED3D:
+            targets = batch['label']
+            num_volumes = len(images)
+            logits_list = []
+        
+            for i in range(num_volumes):
+                vol = images[i]
+                outputs_dict = self.model(vol)
+                logits = outputs_dict['logits'] # [1, Num_Classes]
+
+                # Scaled loss for gradient accumulation
+                loss, stats_i = self.loss_fn(logits, targets[i:i+1])
+                scaled_loss = loss / num_volumes
+                scaled_loss.backward() 
+
+                total_loss += loss.item()
+                logits_list.append(logits.detach())
+            
+                # Aggregate stats across volumes
+                for k, v in stats_i.items():
+                    if isinstance(v, (int, float, torch.Tensor)):
+                        batch_stats[k] = batch_stats.get(k, 0.0) + (v / num_volumes)
+            
+            all_outputs_for_stats = torch.cat(logits_list, dim=0)
+        
+        # OPTIMIZATION
         grad_norm = torch.nn.utils.clip_grad_norm_(
             self.model.parameters(), 
             self.cfg.get("grad_clip", 1.0)
         )
         self.optimizer.step()
 
+        # Log metrics
         with torch.no_grad():
-            emb_norm = torch.norm(outputs_for_norm, dim=-1).mean().item()
+            emb_norm = torch.norm(all_outputs_for_stats, dim=-1).mean().item()
 
-        stats.update({
+        batch_stats.update({
             "embedding_norm": emb_norm, 
             "grad_norm": grad_norm.item() if torch.is_tensor(grad_norm) else grad_norm
         })
 
-        return loss.item(), stats
+        final_loss = total_loss if self.training_mode == TrainingMode.CONTRASTIVE3D else total_loss / num_volumes
+        return final_loss, batch_stats
 
     def linear_eval3d(self, pretrained_path: Union[str, Path], num_epochs:int, finish_wandb_run:bool=True):
         """Linear Evaluation 3D"""

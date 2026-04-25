@@ -5,6 +5,7 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 from loguru import logger
 import torch
+import geoopt
 
 from src.data.dataset_builder import NineClassesDatasetLoader, NineClasses3DDatasetLoader
 from src.data.augmentations import get_augmentations
@@ -22,6 +23,7 @@ def main(cfg: DictConfig):
     training_mode = TrainingMode(cfg.training_mode)
     stage_name = cfg.stage_name
 
+    is_3d = True if training_mode==TrainingMode.SUPERVISED3D or training_mode==TrainingMode.CONTRASTIVE3D else False
     # Setup Logging
     os.makedirs(cfg.logs_path, exist_ok=True)
     log_path = os.path.join(cfg.logs_path, "runtime.log")
@@ -35,13 +37,9 @@ def main(cfg: DictConfig):
     logger.info(f" Stage: {stage_name} | Mode: {training_mode.name} | Space: {space.value}")
 
     # Data & Augmentation setup
-    train_aug, test_aug = get_augmentations(
-        aug_mode=cfg.augmentations.name, 
-        transform_size=cfg.data.image_size,
-        training_mode=training_mode
-    )
+    train_aug, test_aug = get_augmentations(cfg)
 
-    if training_mode==TrainingMode.SUPERVISED3D:
+    if is_3d:
         loader = NineClasses3DDatasetLoader(
             batch_size=cfg.data.batch_size,
             num_workers=cfg.data.num_workers,
@@ -89,13 +87,14 @@ def main(cfg: DictConfig):
 
     # Model 
     num_classes = NineClassesLabel.num_classes()
-    if training_mode==TrainingMode.SUPERVISED3D:
+    if is_3d:
         model = build_model3d(cfg, num_classes)
     else:
         model = build_model(cfg, num_classes)
     
     # Loss and Optimizer
     loss_fn = get_loss(cfg, training_mode=training_mode)
+
     optimizer = torch.optim.AdamW(
             model.parameters(), 
             lr=cfg.optimizer.lr, 
@@ -112,20 +111,20 @@ def main(cfg: DictConfig):
         eval_loader=val_loader,
     )
 
-    # 2. Run based on stage
+    # Run based on stage
     if cfg.stage_name == "linear_eval":
         pretrain_exp = cfg.get("experiment", cfg.experiment)
-        path = f"results/{pretrain_exp}/pretrain/pretrain/models/best_model.pt"
+        print(f"pretrain_exp: {pretrain_exp}")
+        path = f"{cfg.results_path}{pretrain_exp}/pretrain/pretrain/models/best_model.pt"
         
         trainer.linear_eval(pretrained_path=path, num_epochs=epochs)
     
     elif cfg.stage_name == "linear_eval3d":
         pretrain_exp = cfg.get("experiment", cfg.experiment)
-        path = f"results/{pretrain_exp}/pretrain/pretrain/models/best_model.pt"
+        path = f"{cfg.results_path}{pretrain_exp}/pretrain/pretrain/models/best_model.pt"
 
         trainer.linear_eval3d(pretrained_path=path, num_epochs=epochs) # Pooler injected in function. CURRENTLY only VolumeMeanPooler in use
     else:
-        is_3d = True if training_mode==TrainingMode.SUPERVISED3D else False
         # Standard training
         trainer.fit(epochs, is_3d=is_3d)
 

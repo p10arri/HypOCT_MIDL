@@ -29,11 +29,11 @@ def visualize_augmentation_comparison(dataset, num_samples=4):
     transform_size = 224
     
     modes = {
-        "Original (Test)": TestTransform(transform_size=transform_size),
-        "Normal": NormalAugmentations(transform_size=transform_size),
-        "Heavy": HeavyAugmentations(transform_size=transform_size),
-        "OCT Normal": OCTNormalAugmentations(transform_size=transform_size),
-        "OCT Heavy": OCTHeavyAugmentations(transform_size=transform_size)
+        "Original (Test)": TestTransform(image_size=transform_size),
+        "Normal": NormalAugmentations(image_size=transform_size),
+        "Heavy": HeavyAugmentations(image_size=transform_size),
+        "OCT Normal": OCTNormalAugmentations(image_size=transform_size),
+        "OCT Heavy": OCTHeavyAugmentations(image_size=transform_size)
     }
 
     fig, axes = plt.subplots(num_samples, len(modes), figsize=(18, 4 * num_samples))
