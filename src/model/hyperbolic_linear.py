@@ -64,6 +64,8 @@ class PoincareLinear(nn.Module):
         return 'in_dim={}, out_dim={}, out_split={}, bias={}'.format(
             self.in_dim, self.out_dim, self.out_split, self.bias.requires_grad
         )
+    
+## TODO: Create PoincareLinear and change the weights from nn.Parameter to ManifoldParameter from geoopt!
 
 #@torch.jit.script
 def poincare_linear(x, weight_g, weight_v, bias, c, out_split : int = 1):

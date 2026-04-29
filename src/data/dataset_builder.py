@@ -128,7 +128,7 @@ class NineClassesDatasetSaver(DatasetSaver):
         train_df = df_valid.iloc[train_idx].reset_index(drop=True)
         val_df = df_valid.iloc[val_idx].reset_index(drop=True)
 
-        test_size = int(0.1 * len(train_df))
+        test_size = int(0.1 * len(train_df)) # NOTE: Testsize -> 30%
         test_df = train_df.sample(test_size, random_state=random_state)
         train_df = train_df.drop(test_df.index).reset_index(drop=True)
         
