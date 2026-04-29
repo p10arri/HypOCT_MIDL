@@ -27,6 +27,7 @@ EXPERIMENTS_TO_EVAL = {
     "SphViT": "results_final/SphViT_OCTHeavy/SphViT_OCTHeavy_LINEVAL_normal_LR1e-3/linear_eval/linear_eval/models/best_model.pt",
     "HypViT": "results_final/HypViT_OCTHeavy/HypViT_OCTHeavy_LINEVAL_normal_LR1e-3/linear_eval/linear_eval/models/best_model.pt",
     "HypViT_RiemanAdam": "results_final/HypViT_OCTHeavy/HypViT_OCTHeavy_LINEVAL_normal_LR1e-3_Riemannian/linear_eval/linear_eval/models/best_model.pt",
+    "SupervisedE2E_3D": "results_final/SupervisedE2E_Normal3D/end-to-end/end-to-end/models/best_model.pt",
  }
 # ==========================================
 

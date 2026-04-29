@@ -42,9 +42,9 @@ results_final/**/*
 !results/evaluation_summary.csv
 !results/evaluation_summary3d.csv
 
-!results_new/plots/
-!results_new/evaluation_summary.csv
-!results_new/evaluation_summary3d.csv
+!results_final/plots/
+!results_final/evaluation_summary.csv
+!results_final/evaluation_summary3d.csv
 
 gridsearch/results/
 multirun/
