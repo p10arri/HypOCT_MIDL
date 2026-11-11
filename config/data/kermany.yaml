@@ -1,0 +1,5 @@
+dataset: kermany
+loader_kwargs:
+  exclude_classes: []
+sampling:
+  m_per_class: 16      # 4 classes -> all in every batch of 64

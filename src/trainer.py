@@ -42,9 +42,11 @@ class Trainer:
                 optimizer: Optimizer = None,
                 scheduler: Optional[_LRScheduler] = None,
                 wandb_prefix: str="", # For CV, wandb_prefix=fold_id -> Each run logged into its respective fold_id
+                class_names: Optional[List[str]] = None, # names in model-output order (wandb confusion matrix)
                 ):
 
         self.cfg = cfg
+        self.class_names = class_names or NineClassesLabel.class_names()
         seed_all(cfg.seed)
         self.device = self._setup_device()
         
@@ -275,14 +277,10 @@ class Trainer:
             z2 = self.model(images[1])['embeddings']
             loss, stats = self.loss_fn(z1, z2)
             outputs = z1
-            
-        elif self.training_mode == TrainingMode.SIMSIAM:
-            # TODO: Simsiam not tested!
-            # SimSiam logic (assumes model returns projections/predictions) #TODO: Not integrated
-            p1, p2, z1, z2 = self.model(images[0], images[1])
-            loss, stats = self.loss_fn(p1, p2, z1, z2)
-            outputs = z1
-        
+
+        else:
+            raise NotImplementedError(f"Training step not implemented for {self.training_mode}")
+
         loss.backward()
         grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.cfg.get("grad_clip", 1.0))
         self.optimizer.step()
@@ -298,24 +296,16 @@ class Trainer:
         return loss.item(), stats
 
     @torch.no_grad()
-    def evaluate(self, is_3d=False) -> Tuple[float, bool]:
-        
-        if is_3d:
-            eval_metrics = self.evaluator.run3d(
-                        model=self.model, 
-                        loader=self.eval_loader, 
-                        loss_fn=self.loss_fn
-                    )
-        else:
-            eval_metrics = self.evaluator.run(
+    def evaluate(self) -> Tuple[float, bool]:
+        eval_metrics = self.evaluator.run(
                 model=self.model, 
                 loader=self.eval_loader, 
                 loss_fn=self.loss_fn
-            )
+        )
 
         # Determine the primary score for checkpointing
         # Supervised -> ROC AUC | Contrastive -> Recall@1
-        if self.training_mode == TrainingMode.SUPERVISED or self.training_mode == TrainingMode.SUPERVISED3D:
+        if self.training_mode == TrainingMode.SUPERVISED:
             score = eval_metrics.get("eval/roc_auc", 0.0)
             metric_name = "ROC AUC"
         else:
@@ -330,14 +320,15 @@ class Trainer:
                 self.prefix_globalstep: self.global_step
             }
 
-            for k, v in list(eval_metrics.items()):
-                # Log Confusion Matrix
+            for k, v in eval_metrics.items():
+                if k.startswith("raw_"):
+                    continue  # raw predictions are only used for the confusion matrix below
                 if "confusion_matrix" in k:
                     wandb_logs[f"{self.log_prefix}eval/conf_mat"] = wandb.plot.confusion_matrix(
                         probs=None,
-                        y_true = eval_metrics.pop("raw_y_true"), # Remove from dict so it's not logged as raw data
-                        preds = eval_metrics.pop("raw_y_pred"),
-                        class_names = NineClassesLabel.class_names()
+                        y_true=eval_metrics["raw_y_true"],
+                        preds=eval_metrics["raw_y_pred"],
+                        class_names=self.class_names,
                     )
                 else:
                     wandb_logs[f"{self.log_prefix}{k}"] = v
@@ -352,7 +343,7 @@ class Trainer:
         
         return score, is_best
 
-    def train(self, num_epochs: int, is_3d=False):
+    def train(self, num_epochs: int):
         if self.resume_from:
             checkpoint_path = self.model_save_path / "latest_model.pt"
             logger.info(f"Resuming training from latest model of run: {self.cfg.experiment}")
@@ -388,10 +379,7 @@ class Trainer:
 
             # Train step
             for batch in self.train_loader:
-                if is_3d:
-                    loss, stats = self._train_step3d(batch)
-                else:
-                    loss, stats = self._train_step(batch)
+                loss, stats = self._train_step(batch)
                 epoch_loss += loss
                 self.global_step += 1
 
@@ -425,7 +413,7 @@ class Trainer:
             val_interval = self.cfg.trainer.eval_frequency
 
             if (epoch + 1) % val_interval == 0:
-                score, is_best = self.evaluate(is_3d)
+                score, is_best = self.evaluate()
                 # Early Stopping Logic
                 if self.early_stopping_patience:
                     if is_best:
@@ -466,14 +454,14 @@ class Trainer:
         for name in trainable_params:
             logger.debug(f"Training: {name}")
         
-    def fit(self, num_epochs: int, is_3d:bool= False, finish_wandb_run:bool=True):
+    def fit(self, num_epochs: int, finish_wandb_run:bool=True):
         """Standard end-to-end training."""
         logger.info(f">>> STARTING STANDARD TRAINING")        
         # Ensure all parameters are trainable
         for param in self.model.parameters():
             param.requires_grad = True
             
-        self.train(num_epochs, is_3d=is_3d)
+        self.train(num_epochs)
         if self.wandb and finish_wandb_run:
             wandb.finish()
 
@@ -524,133 +512,6 @@ class Trainer:
                 )
 
         self.train(num_epochs)
-        
-        if self.wandb and finish_wandb_run:
-            wandb.finish()
-
-        return self.best_score
-    
-    ## ---- 3D setup ----
-    def _train_step3d(self, batch: Dict[str, torch.Tensor]) -> float:
-        self.model.train()
-        batch = self._move_batch_to_device(batch)
-        
-        # Unpack: images is a List[Tensor] of size [Slices, C, H, W]
-        images = batch['img'] 
-        targets = batch['label'] # [Batch_Size]
-
-        self.optimizer.zero_grad()
-        
-        total_loss = 0.0
-        batch_stats = {}
-        all_outputs_for_stats = []
-        
-        # Contrastive Mode
-        # images is List[List[Tensor]]: [[v1_vol1, v1_vol2, ...], [v2_vol1, v2_vol2, ...]]
-        if self.training_mode == TrainingMode.CONTRASTIVE3D:
-            vol_list_1 = images[0]
-            vol_list_2 = images[1]
-            num_volumes = len(vol_list_1)
-            
-            z1_embeddings = []
-            z2_embeddings = []
-
-            # Memory efficient volume iteration
-            for i in range(num_volumes):
-                v1 = vol_list_1[i]
-                v2 = vol_list_2[i]
-                logger.debug(f"DEBUG: Vol {i} raw shape (Expected [Slices, H, W]): {v1.shape}")
-
-                z1 = self.model(vol_list_1[i])['embeddings'] # [1, D]
-                z2 = self.model(vol_list_2[i])['embeddings'] # [1, D]
-                z1_embeddings.append(z1)
-                z2_embeddings.append(z2)
-            
-            all_z1 = torch.cat(z1_embeddings, dim=0)
-            all_z2 = torch.cat(z2_embeddings, dim=0)
-
-            loss, batch_stats = self.loss_fn(all_z1, all_z2)
-            loss.backward()
-        
-        # Supervised Mode
-        # images is List[Tensor]: [vol1, vol2, vol3, ...]
-        elif self.training_mode == TrainingMode.SUPERVISED3D:
-            targets = batch['label']
-            num_volumes = len(images)
-            logits_list = []
-        
-            for i in range(num_volumes):
-                vol = images[i]
-                outputs_dict = self.model(vol)
-                logits = outputs_dict['logits'] # [1, Num_Classes]
-
-                # Scaled loss for gradient accumulation
-                loss, stats_i = self.loss_fn(logits, targets[i:i+1])
-                scaled_loss = loss / num_volumes
-                scaled_loss.backward() 
-
-                total_loss += loss.item()
-                logits_list.append(logits.detach())
-            
-                # Aggregate stats across volumes
-                for k, v in stats_i.items():
-                    if isinstance(v, (int, float, torch.Tensor)):
-                        batch_stats[k] = batch_stats.get(k, 0.0) + (v / num_volumes)
-            
-            all_outputs_for_stats = torch.cat(logits_list, dim=0)
-        
-        # OPTIMIZATION
-        grad_norm = torch.nn.utils.clip_grad_norm_(
-            self.model.parameters(), 
-            self.cfg.get("grad_clip", 1.0)
-        )
-        self.optimizer.step()
-
-        # Log metrics
-        with torch.no_grad():
-            emb_norm = torch.norm(all_outputs_for_stats, dim=-1).mean().item()
-
-        batch_stats.update({
-            "embedding_norm": emb_norm, 
-            "grad_norm": grad_norm.item() if torch.is_tensor(grad_norm) else grad_norm
-        })
-
-        final_loss = total_loss if self.training_mode == TrainingMode.CONTRASTIVE3D else total_loss / num_volumes
-        return final_loss, batch_stats
-
-    def linear_eval3d(self, pretrained_path: Union[str, Path], num_epochs:int, finish_wandb_run:bool=True):
-        """Linear Evaluation 3D"""
-        logger.info(f">>> STARTING LINEAR EVALUATION 3D | Source: {pretrained_path}")        
-
-        # Load Weights
-        pretrained_path = Path(pretrained_path)
-        if not pretrained_path.exists():
-            raise FileNotFoundError(f"Pretrained weights not found at: {pretrained_path}")
-        checkpoint = torch.load(pretrained_path, map_location=self.device)
-
-        # Filter: keeps 9-class head (centroids) randomized
-        backbone_state = {
-            k: v for k, v in checkpoint['model_state_dict'].items() 
-            if k.startswith('backbone')
-        }
-
-        # Load into model with strict=False to ignore the 'head' mismatch
-        incompatible = self.model.load_state_dict(backbone_state, strict=False)
-        logger.info(f"Successfully loaded backbone. {len(backbone_state)} tensors restored.")
-        logger.debug(f"Head status: {incompatible.missing_keys}")
-
-        # Freeze the backbone
-        self.toggle_backbone_freeze(freeze=True)
-        
-        # Optimizer only tracks the head
-        trainable_params = [p for p in self.model.parameters() if p.requires_grad]
-        self.optimizer = torch.optim.AdamW(
-            trainable_params, 
-            lr=self.cfg.optimizer.lr, 
-            weight_decay=self.cfg.optimizer.weight_decay
-        )
-        
-        self.train(num_epochs, is_3d=True)
         
         if self.wandb and finish_wandb_run:
             wandb.finish()

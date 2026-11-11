@@ -1,0 +1,5 @@
+dataset: nineclasses
+loader_kwargs:
+  exclude_classes: []
+sampling:
+  m_per_class: 8      # 64 / 8 = 8 classes per batch (of 9)

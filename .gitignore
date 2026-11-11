@@ -1,6 +1,7 @@
 **/__pycache__/
 **/**/__pycache__/
 *.pyc
+.env
 
 # Block all model weights and large binaries
 *.pt
@@ -14,7 +15,6 @@ data/*
 
 
 .private/
-
 
 wandb/
 

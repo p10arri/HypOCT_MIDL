@@ -5,10 +5,10 @@ import torch
 from torch.utils.data import DataLoader
 import numpy as np
 
-from src.data.dataset_builder import FlexDataset, NineClassesDatasetLoader, VolumeFlexDataset, NineClasses3DDatasetLoader
+from HypOCT_MIDL.src.data.nineclasses_builder import FlexDataset, NineClassesDatasetLoader, VolumeFlexDataset, NineClasses3DDatasetLoader
 
 PROJ_ROOT = Path(__file__).resolve().parents[2]
-OUTPUT_DIR = PROJ_ROOT / "OPTIMA" / "visualizations"
+OUTPUT_DIR = PROJ_ROOT / "data" / "visualizations"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 priority_class = "healthy" # Show this class always first

@@ -8,12 +8,12 @@ from src.data.augmentations import (
     NormalAugmentations, HeavyAugmentations, 
     OCTNormalAugmentations, OCTHeavyAugmentations, TestTransform
 )
-from src.data.dataset_builder import NineClassesDatasetLoader
+from HypOCT_MIDL.src.data.nineclasses_builder import NineClassesDatasetLoader
 from src.utils.enums import NineClassesLabel
 
 PROJ_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = PROJ_ROOT / "config" / "augmentations" / "variants"
-OUTPUT_DIR = PROJ_ROOT / "OPTIMA" / "visualizations"
+OUTPUT_DIR = PROJ_ROOT / "data" / "visualizations"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 

@@ -8,7 +8,7 @@ from scipy import stats
 from loguru import logger
 from pathlib import Path
 from sklearn.metrics import accuracy_score, f1_score, roc_auc_score, recall_score, roc_auc_score, confusion_matrix, balanced_accuracy_score
-from src.utils.enums import Space, TrainingMode, NineClassesLabel
+from src.utils.enums import Space, TrainingMode
 
 from geoopt.manifolds import PoincareBall
 
@@ -107,7 +107,6 @@ class Evaluator:
         return metrics
 
     def _evaluate_contrastive_batch(self, embeddings, targets) -> Dict[str, Any]:
-        # num_classes = len(NineClassesLabel.class_ids()) # Not compatible with OCTMNIST 
         unique_labels = torch.unique(targets)
         num_classes = int(unique_labels.max().item() + 1)
         
@@ -337,7 +336,7 @@ class Evaluator:
         num_classes = int(torch.unique(labels).max().item() + 1)
         labels_np = labels.cpu().numpy()
         
-        if training_mode in [TrainingMode.SUPERVISED, TrainingMode.SUPERVISED3D]:
+        if training_mode == TrainingMode.SUPERVISED:
             # Baseline logic: Use Softmax of logits for probabilities
             probs = torch.softmax(logits, dim=1)
             preds = torch.argmax(logits, dim=1)
@@ -440,122 +439,3 @@ class Evaluator:
         
         np.save(path, cm)
         logger.success(f"Successfully saved normalized Euclidean supervised to {path}")
-
-    ## ----- 3D DATA EVALUATING -----
-    @torch.no_grad()
-    def run3d(self, model: nn.Module, loader: DataLoader, loss_fn: nn.Module) -> Dict[str, Any]:
-        if self.training_mode != TrainingMode.SUPERVISED3D and self.training_mode != TrainingMode.CONTRASTIVE3D:
-            raise NotImplementedError(f"3D Eval not implemented for {self.training_mode}. Only valid for SUPERVISED3D")
-
-        if self.training_mode == TrainingMode.CONTRASTIVE3D:
-            # Do not evaluate on contrastive training mode (too much memory). Track training loss
-            eval_metrics = {}
-            return eval_metrics 
-        
-        model.eval()
-
-        all_outputs = []
-        all_targets = []
-        total_loss = 0.0
-        n_samples = 0
-
-        for batch in loader:
-            # Unpack batch
-            images = batch['img'] 
-            targets = batch["label"].to(self.device)
-
-            # Parallelize: Process all volumes in the batch at once
-            batch_logits = [
-                model(vol.to(self.device, non_blocking=True))['logits'] 
-                for vol in images
-            ]
-
-            all_logits = torch.cat(batch_logits, dim=0)
-            loss, _ = loss_fn(all_logits, targets)
-            
-            bs = targets.size(0)
-            total_loss += loss.item() * bs
-            n_samples += bs
-
-            all_outputs.append(all_logits.cpu())
-            all_targets.append(targets.cpu())
-
-        avg_loss = total_loss / n_samples if n_samples > 0 else 0.0
-        eval_metrics = {"eval/loss": avg_loss}
-
-        all_outputs = torch.cat(all_outputs)
-        all_targets = torch.cat(all_targets)
-        
-        sup_metrics = self._evaluate_supervised_batch(all_outputs, all_targets)
-        eval_metrics.update(sup_metrics)
-
-        return eval_metrics
-    
-    @torch.no_grad()
-    def evaluate_full_diagnostics3d(self, model: nn.Module, dataloader: DataLoader) -> Dict[str, Any]:
-        """
-        Full diagnostic for 3D volumes (SUPERVISED3D). 
-        Ensures 1-to-1 mapping between pooled volume embeddings and patient labels.
-        """
-        logger.info(f"Executing full 3D diagnostic for {self.space.name}...")
-
-        # Collect results ensuring 1 embedding per volume
-        logits, embs, labels = self._collect_results3d(model, dataloader)
-        
-        num_classes = int(torch.unique(labels).max().item() + 1)
-        labels_np = labels.cpu().numpy()
-        
-        # Classification metrics
-        probs = torch.softmax(logits, dim=1)
-        preds = torch.argmax(logits, dim=1)
-
-        probs_np = probs.cpu().numpy()
-        preds_np = preds.cpu().numpy()          
-        
-        # Recall Diagnostics
-        # Compares volume embeddings against volume embeddings
-        res_body = self._recall_dict(embs, labels, return_dict=True)
-        recall_body = {f"body_{k}": v for k, v in res_body.items()} 
-        
-        # Compares volume logits against other volume logits
-        res_head = self._recall_dict(logits, labels, return_dict=True)
-        recall_head = {f"head_{k}": v for k, v in res_head.items()} 
-
-        # Statistical Tests on pooled embeddings
-        statistical_tests = self._perform_mann_whitney_tests(embs.cpu().numpy(), labels_np)
-
-        # Global Metrics
-        roc_stats = self._compute_roc_auc_per_class(labels_np, probs_np, prefix="")
-        class_stats = self._compute_per_class_metrics(labels_np, preds_np, prefix="")
-        global_stats = self._compute_global_metrics(labels_np, probs_np, prefix="")
-
-        return {
-            **recall_head, 
-            **recall_body,
-            **global_stats,
-            **class_stats,
-            **roc_stats,
-            **statistical_tests,
-            "raw": {"embs": embs, "labels": labels, "logits": logits}
-        }
-
-    def _collect_results3d(self, model: nn.Module, dataloader: DataLoader) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """
-        Handles the list-of-tensors output from volume_collate_fn.
-        """
-        model.eval()
-        all_logits, all_embs, all_targets = [], [], []
-
-        for batch in dataloader:
-            images = batch['img']  # List of [Slices, C, H, W]
-            targets = batch["label"] # [Batch_Size]
-
-            for vol, target in zip(images, targets):
-                vol = vol.to(self.device)
-                output = model(vol)
-                
-                all_logits.append(output['logits'].cpu())
-                all_embs.append(output['embeddings'].cpu())
-                all_targets.append(target.view(1).cpu())
-
-        return torch.cat(all_logits, dim=0), torch.cat(all_embs, dim=0), torch.cat(all_targets, dim=0)

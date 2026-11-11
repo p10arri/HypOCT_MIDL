@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 
 
 # CONFIG
-DATA_DIR = "OPTIMA/processed/nineclasses"
+DATA_DIR = "data/processed/nineclasses"
 
 SPLITS = {
     "train": "train.csv",

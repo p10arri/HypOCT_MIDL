@@ -7,7 +7,7 @@ from src.data.augmentations import (
     NormalAugmentations, HeavyAugmentations, 
     OCTNormalAugmentations, OCTHeavyAugmentations, TestTransform
 )
-from src.data.dataset_builder import NineClassesDatasetLoader
+from HypOCT_MIDL.src.data.nineclasses_builder import NineClassesDatasetLoader
 
 PROJ_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_DIR = PROJ_ROOT / "OPTIMA" / "visualizations"

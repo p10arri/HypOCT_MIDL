@@ -34,7 +34,7 @@ def get_augmentations(cfg):
     aug_params = cfg.augmentations.parameters
 
     # use two augmentations for PairwiseCELoss
-    two_views = training_mode in [TrainingMode.SIMSIAM, TrainingMode.CONTRASTIVE]
+    two_views = training_mode == TrainingMode.CONTRASTIVE
     train_transform = None
 
     if mode == Augmentation.NORMAL:

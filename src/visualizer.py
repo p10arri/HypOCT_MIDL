@@ -1,7 +1,7 @@
 import os
 import numpy as np
 import torch
-from typing import Optional, Dict
+from typing import Optional, Dict, List
 from pathlib import Path
 from loguru import logger
 
@@ -19,8 +19,11 @@ import warnings
 warnings.filterwarnings("ignore", message="n_jobs value 1 overridden to 1 by setting random_state")
 
 class Visualizer:
-    def __init__(self, space: Space, encoder_variant: Optional[str] = None, hyp_c: float = 1.0, simsiam=False, experiment: str = None):
+    def __init__(self, space: Space, encoder_variant: Optional[str] = None, hyp_c: float = 1.0, simsiam=False,
+                 experiment: str = None, class_names: Optional[List[str]] = None):
         self.space = space
+        # Names in model-output order: class_names[i] is the name of label i (defaults to nine-classes)
+        self.class_names = [n.upper() for n in (class_names or NineClassesLabel.class_names())]
         self.encoder_variant = encoder_variant
         self.experiment = experiment if experiment else self._get_experiment_basename(simsiam)
         self.hyp_c = hyp_c
@@ -106,10 +109,9 @@ class Visualizer:
             embs_2d = embs_2d / (max_norms + 1e-8) 
             self._setup_circular_boundary(ax)
 
-        class_names_list = NineClassesLabel.to_name(labels)
         df_plot = pd.DataFrame({
             'x': embs_2d[:, 0], 'y': embs_2d[:, 1],
-            'Label': [name.upper() for name in class_names_list]
+            'Label': self._label_names(labels)
         })
 
         sns.scatterplot(data=df_plot, x='x', y='y', hue='Label', palette='tab10', 
@@ -141,8 +143,8 @@ class Visualizer:
             embs_2d = embs_2d / (max_norms + 1e-8) 
             self._setup_circular_boundary(ax)
 
-        # Logic for AMD Merging
-        original_names = NineClassesLabel.to_name(labels)
+        # Logic for AMD Merging (nine-classes only)
+        original_names = self._label_names(labels)
         to_merge = ["CNV1", "CNV2", "CNV3", "GA", "IAMD"]
         new_names = ["AMD" if n.upper() in to_merge else n.upper() for n in original_names]
 
@@ -156,6 +158,9 @@ class Visualizer:
                         palette='tab10', s=30, alpha=0.8, edgecolor='none', ax=ax)
         
         self._finalize_plot(ax, path, title)
+
+    def _label_names(self, labels: np.ndarray) -> List[str]:
+        return [self.class_names[int(l)] for l in np.asarray(labels).ravel()]
 
     def _setup_circular_boundary(self, ax, radius=1.0):
         boundary = plt.Circle(
@@ -203,7 +208,7 @@ class Visualizer:
         Plots ROC AUC per class. Handles both single and multi-experiment dictionaries.
         """
         data_list = []
-        class_id_to_name = {i: name.upper() for i, name in enumerate(NineClassesLabel.class_names())}
+        class_id_to_name = dict(enumerate(self.class_names))
 
         for exp_name, metrics in experiment_results.items():
             for key, value in metrics.items():

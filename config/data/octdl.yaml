@@ -1,0 +1,5 @@
+dataset: octdl
+loader_kwargs:
+  exclude_classes: []  # e.g. [RAO]
+sampling:
+  m_per_class: 16

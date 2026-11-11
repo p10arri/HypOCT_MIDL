@@ -1,8 +1,11 @@
 defaults:
-  - space: euclidean                      # options: euclidean, spherical, hyperbolic
-  - model: vit                            # options: vit
-  - augmentations: normal                 # options: oct_normal, oct_heavy, normal, heavy
+  - space: euclidean
+  - model: vit
+  - augmentations: normal
+  - data: nineclasses                     # options: nineclasses, kermany, octdl
   - _self_
+
+
 
 # ------------------ Experiment Settings ----------------
 experiment: ??? # name of the experiment
@@ -12,24 +15,19 @@ grad_clip: 1.0
 device: "cuda"
 
 # TRAINING MODE
-training_mode: "contrastive" # options: supervised, contrastive, supervised3d, contrastive3d and simsiam (not implemented yet)
+training_mode: "contrastive" # options: "supervised", "contrastive"
 
-# DATA
+# DATA (shared by all datasets; dataset-specific settings live in config/data/)
 data:
-  dataset: "nineclasses"
   image_size: 224
   batch_size: 64
   num_workers: 16
   pin_memory: True
-  num_classes: 9
-
-  sampling:
-    m_per_class: 28
 
 # OPTIMIZER
 optimizer: 
-  lr: 1e-4
-  weight_decay: 0.
+  lr: 1e-3
+  weight_decay: 1e-4
   warmup_epochs: 15
   riemannian: False # In Trainer linear_eval:  Only usefull for Hyperbolic Linear Evaluation
 
@@ -43,11 +41,7 @@ trainer:
 # STAGE
 stage_map:
   contrastive: "pretrain"
-  contrastive3d: "pretrain3d"
   supervised: "linear_eval"
-  supervised3d: "linear_eval3d"
-  simsiam: "pretrain"
-
 
 stage_name: ${stage_map.${training_mode}}
 
@@ -63,7 +57,7 @@ hydra:
 # ------------------ Wandb ----------------
 
 wandb:
-  project: HypOPTIMA
+  project: HypOCT_MIDL
   entity: 'pdarri97-johannes-kepler-universit-t-linz'
   run_name: ${experiment}_${stage_name}
   mode: online                            # options: online, offline, disabled

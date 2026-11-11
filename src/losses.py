@@ -1,7 +1,7 @@
 import torch
 from torch import nn
 import torch.nn.functional as F
-from typing import Dict, Tuple, Optional
+from typing import Dict, Tuple
 from loguru import logger
 
 from geoopt.manifolds import PoincareBall
@@ -13,7 +13,7 @@ def get_loss(cfg, training_mode: TrainingMode) -> nn.Module:
     thau = getattr(cfg.space, "thau", 0.1)
     curvature = getattr(cfg.space, "curvature", 0.0)
 
-    if training_mode == TrainingMode.SUPERVISED or training_mode == TrainingMode.SUPERVISED3D:
+    if training_mode == TrainingMode.SUPERVISED:
         # Cross entropy loss is invariant of the manifold
         logger.info("Using CrossEntropyLoss for Supervised Classification")
         return CrossEntropyLoss()
@@ -22,9 +22,7 @@ def get_loss(cfg, training_mode: TrainingMode) -> nn.Module:
         logger.info(f"Using PairwiseCELoss for {space.value} space")
         return PairwiseCELoss(space=space, curvature=curvature, thau=thau)
 
-    elif training_mode == TrainingMode.SIMSIAM:
-        logger.info(f"Using SimSiam Negative Similarity Loss for {space.value}")
-        return ProjectorSimSiamLoss(space=space, curvature=curvature, thau=thau)
+    raise ValueError(f"No loss defined for training mode: {training_mode}")
 
 class PairwiseCELoss(nn.Module): 
     """
@@ -85,41 +83,6 @@ class PairwiseCELoss(nn.Module):
                 "sim/diff": (pos_sim.mean() - sim_xy.mean()).item(),# Contrastive Gap. Low -> model fails to distinguish the augmented view
             }
         
-        return loss, stats
-
-class ProjectorSimSiamLoss(nn.Module):
-    """
-    SimSiam loss adapted to project embeddings onto specific manifolds.
-    """
-    def __init__(self, space: Space, curvature: float = 1.0, thau: float = 0.1):
-        super().__init__()
-        self.space = space
-        self.thau = thau
-        
-        if self.space == Space.HYPERBOLIC:
-            self.manifold = PoincareBall(c=curvature)
-        else:
-            self.manifold = None
-
-    def d_func(self, x: torch.Tensor, y: torch.Tensor):
-        if self.manifold:
-            # Minimize distance on the manifold
-            return self.manifold.dist(x, y) / self.thau
-        else:
-            # Standard Negative Cosine Similarity
-            p_norm = F.normalize(x, dim=-1)
-            z_norm = F.normalize(y, dim=-1)
-            return -(p_norm * z_norm).sum(dim=-1)
-    
-    def forward(self, p1: torch.Tensor, z1: torch.Tensor, p2: torch.Tensor, z2: torch.Tensor) -> Tuple[torch.Tensor, Dict[str, float]]:
-        # Symmetrized loss with stop-gradient (detach) on z
-        loss = (self.d_func(p1, z2.detach()).mean() + self.d_func(p2, z1.detach()).mean()) * 0.5
-        
-        stats = {
-            "dist/mean": loss.item() * self.thau,
-            "p/norm_mean": torch.norm(p1, dim=-1).mean().item()
-        }
-
         return loss, stats
 
 class CrossEntropyLoss(nn.Module):
