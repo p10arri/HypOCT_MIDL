@@ -13,6 +13,9 @@
 data/*
 !data/.gitkeep
 
+# Logs
+logs/
+
 
 .private/
 

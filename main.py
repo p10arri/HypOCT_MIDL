@@ -8,7 +8,7 @@ from omegaconf import DictConfig
 
 from src.data.augmentations import get_augmentations
 from src.data.factory import build_loader, class_names, num_classes
-from src.data.sampler import SamplerFactoryQ
+from src.data.sampler import SamplerFactory
 from src.losses import get_loss
 from src.model.builder import build_model
 from src.trainer import Trainer, seed_all

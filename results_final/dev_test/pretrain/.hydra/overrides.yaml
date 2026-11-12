@@ -1,0 +1,3 @@
+- experiment=dev_test
+- fast_dev_run=true
+- data=nineclasses
