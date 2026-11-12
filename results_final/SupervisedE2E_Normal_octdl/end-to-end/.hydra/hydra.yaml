@@ -113,7 +113,7 @@ hydra:
     - hydra.mode=RUN
     task:
     - experiment=SupervisedE2E_Normal_octdl
-    - fast_dev_run=True
+    - fast_dev_run=False
     - data=octdl
     - model=vit
     - space=euclidean
@@ -127,7 +127,7 @@ hydra:
   job:
     name: main
     chdir: null
-    override_dirname: augmentations=normal,data=octdl,experiment=SupervisedE2E_Normal_octdl,fast_dev_run=True,model=vit,optimizer.lr=1e-4,optimizer.warmup_epochs=30,optimizer.weight_decay=1e-4,space=euclidean,stage_name=end-to-end,trainer.epochs=300,training_mode=supervised
+    override_dirname: augmentations=normal,data=octdl,experiment=SupervisedE2E_Normal_octdl,fast_dev_run=False,model=vit,optimizer.lr=1e-4,optimizer.warmup_epochs=30,optimizer.weight_decay=1e-4,space=euclidean,stage_name=end-to-end,trainer.epochs=300,training_mode=supervised
     id: ???
     num: ???
     config_name: config.yaml

@@ -34,7 +34,7 @@ data:
   num_workers: 16
   pin_memory: true
 experiment: SupervisedE2E_Normal_octdl
-fast_dev_run: true
+fast_dev_run: false
 seed: 42
 grad_clip: 1.0
 device: cuda

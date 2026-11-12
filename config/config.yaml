@@ -58,7 +58,7 @@ hydra:
 
 wandb:
   project: HypOCT_MIDL
-  entity: 'pdarri97-johannes-kepler-universit-t-linz'
+  entity: 'pablo10-midl'
   run_name: ${experiment}_${stage_name}
   mode: online                            # options: online, offline, disabled
   notes: ${hydra:job.override_dirname}

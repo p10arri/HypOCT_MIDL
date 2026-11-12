@@ -1,5 +1,5 @@
 - experiment=SupervisedE2E_Normal_octdl
-- fast_dev_run=True
+- fast_dev_run=False
 - data=octdl
 - model=vit
 - space=euclidean
