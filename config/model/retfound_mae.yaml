@@ -1,0 +1,4 @@
+name: retfound_mae
+encoder_version: "vit_large_patch16_224"
+pretrained: False
+external_weights: checkpoints/external/RETFound_mae_natureOCT.pth

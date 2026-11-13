@@ -467,29 +467,22 @@ class Trainer:
 
         return self.best_score
 
-    def linear_eval(self, pretrained_path: Union[str, Path], num_epochs:int, finish_wandb_run:bool=True):
-        """Linear Evaluation"""
-        logger.info(f">>> STARTING LINEAR EVALUATION | Source: {pretrained_path}")        
-
-        # Load Weights
-        pretrained_path = Path(pretrained_path)
-        if not pretrained_path.exists():
-            raise FileNotFoundError(f"Pretrained weights not found at: {pretrained_path}")
-        
-        checkpoint = torch.load(pretrained_path, map_location=self.device)
-
-        # Extract weigths for backbone and projector
-        pretrained_state = {
-            k:v for k,v in checkpoint['model_state_dict'].items()
-            if k.startswith('backbone') or k.startswith('projector')
-        }
-
-
-        # Load into model with strict=False to ignore the 'head' mismatch
-        incompatible = self.model.load_state_dict(pretrained_state, strict=False)
-
-        logger.info(f"Successfully loaded backbone. {len(pretrained_state)} tensors restored.")
-        logger.debug(f"Head status: {incompatible.missing_keys}")
+    def linear_eval(self, pretrained_path, num_epochs, finish_wandb_run=True):
+        if pretrained_path is not None:
+            logger.info(f">>> STARTING LINEAR EVALUATION | Source: {pretrained_path}")
+            pretrained_path = Path(pretrained_path)
+            if not pretrained_path.exists():
+                raise FileNotFoundError(f"Pretrained weights not found at: {pretrained_path}")
+            checkpoint = torch.load(pretrained_path, map_location=self.device)
+            pretrained_state = {
+                k: v for k, v in checkpoint['model_state_dict'].items()
+                if k.startswith('backbone') or k.startswith('projector')
+            }
+            incompatible = self.model.load_state_dict(pretrained_state, strict=False)
+            logger.info(f"Successfully loaded backbone. {len(pretrained_state)} tensors restored.")
+            logger.debug(f"Head status: {incompatible.missing_keys}")
+        else:
+            logger.info(">>> STARTING LINEAR EVALUATION | backbone weights already loaded (external)")
 
         # Freeze everything
         self.toggle_backbone_freeze(freeze=True)

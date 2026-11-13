@@ -1,5 +1,5 @@
 """
-Evaluate every model trained by bin/run_midl_experiments.sh on its respective test set.
+Evaluate every model trained by bin/run_experiment_suite.sh on its own test set.
 
     python run_evaluation.py                          # all models that exist
     python run_evaluation.py --datasets kermany octdl # only these evaluation datasets
@@ -8,6 +8,7 @@ Evaluate every model trained by bin/run_midl_experiments.sh on its respective te
 Models:
     - Supervised end-to-end baseline, one per dataset
     - Linear evaluation of each nineclasses-pretrained geometry (Euc/Sph/Hyp) on each dataset
+    - Linear evaluation of frozen RETFound with each geometry read-out on each dataset
 
 Outputs (in results/evaluation/):
     evaluation_summary.csv   one row per (model, dataset) with all metrics
@@ -37,12 +38,14 @@ from src.visualizer import Visualizer
 # ==========================================
 # MUST MATCH bin/run_midl_experiments.sh
 # ==========================================
-CHECKPOINTS_ROOT = Path("checkpoints")
+RESULTS_ROOT = Path("checkpoints")
 DATASETS = ["nineclasses", "kermany", "octdl"]
 PRETRAIN_DATASET = "nineclasses"
 E2E_AUG = "Normal"
 LIN_AUG = "normal"
 GEOMETRIES = {"EucViT": "euclidean", "SphViT": "spherical", "HypViT": "hyperbolic"}
+# MUST MATCH bin/run_retfound_linear_eval.sh: RETFound_<Geo>_LINEVAL_<dataset>_${LIN_AUG}
+RETFOUND = {"RETFound-Euc": "Euc", "RETFound-Sph": "Sph", "RETFound-Hyp": "Hyp"}
 
 EVAL_DIR = Path("results/evaluation")
 SUMMARY_CSV = EVAL_DIR / "evaluation_summary.csv"
@@ -61,7 +64,8 @@ class ModelRun:
 
     @property
     def checkpoint(self) -> Path:
-        return CHECKPOINTS_ROOT / self.experiment / self.stage / self.stage / "models" / "best_model.pt"
+        # Layout: <results>/<experiment>/<stage>/<stage>/models/best_model.pt
+        return RESULTS_ROOT / self.experiment / self.stage / self.stage / "models" / "best_model.pt"
 
     @property
     def display_name(self) -> str:
@@ -76,6 +80,8 @@ def suite_runs(datasets: List[str]) -> List[ModelRun]:
         for prefix in GEOMETRIES:
             pretrain = f"{prefix}_OCTHeavy_{PRETRAIN_DATASET}"
             runs.append(ModelRun(prefix, ds, f"{pretrain}_LINEVAL_{ds}_{LIN_AUG}", "linear_eval"))
+        for model, geo in RETFOUND.items():
+            runs.append(ModelRun(model, ds, f"RETFound_{geo}_LINEVAL_{ds}_{LIN_AUG}", "linear_eval"))
     return runs
 
 
@@ -136,7 +142,7 @@ def run_evaluation(run: ModelRun, device_override: Optional[str] = None) -> Opti
     training_mode = TrainingMode(cfg.training_mode)
     curvature = cfg.space.get("curvature", 0.0)  # same fallback as training
 
-    # Data
+    # Data: same dataset and label mapping the model was trained with
     _, test_aug = get_augmentations(cfg)
     loader = build_loader(cfg, test_transform=test_aug)
     loader.build_datasets()
@@ -160,7 +166,8 @@ def run_evaluation(run: ModelRun, device_override: Optional[str] = None) -> Opti
         "experiment_name": run.experiment,
         "space": cfg.space.name,
         "stage": run.stage,
-        "pretrain_dataset": PRETRAIN_DATASET if run.stage == "linear_eval" else run.dataset,
+        "pretrain_dataset": ("retfound" if run.model.startswith("RETFound")
+                             else PRETRAIN_DATASET if run.stage == "linear_eval" else run.dataset),
         "model_path": str(model_path),
     }
     save_results_to_csv(results, metadata, names, SUMMARY_CSV)
@@ -226,7 +233,7 @@ def write_summary_tables(summary_csv: Path):
     if not summary_csv.exists():
         return
     df = pd.read_csv(summary_csv)
-    order = ["SupervisedE2E", *GEOMETRIES]
+    order = ["SupervisedE2E", *GEOMETRIES, *RETFOUND]
     for metric in TABLE_METRICS:
         if metric not in df.columns:
             continue

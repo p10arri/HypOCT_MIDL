@@ -87,8 +87,8 @@ def main(cfg: DictConfig):
 
     # Run the stage
     if stage_name == "linear_eval":
-        path = pretrained_checkpoint(cfg)
-        logger.info(f"Linear evaluation from: {path}")
+        path = None if cfg.model.get("external_weights") else pretrained_checkpoint(cfg)
+        logger.info(f"Linear evaluation from: {path or cfg.model.external_weights}")
         trainer.linear_eval(pretrained_path=path, num_epochs=epochs)
     else:
         trainer.fit(epochs)

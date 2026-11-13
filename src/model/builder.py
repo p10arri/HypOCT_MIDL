@@ -6,6 +6,8 @@ from src.model.transformer import Transformer
 from src.model.projector import Projector
 from src.model.classifier import Classifier
 from src.model.pooler import VolumeMeanPooler
+from src.model.external_weights import load_external_weights
+
 from src.utils.enums import Space, TrainingMode
 
 class GeometricModel(nn.Module):
@@ -38,6 +40,9 @@ def build_model(cfg, num_classes: int) -> nn.Module:
         encoder_version=cfg.model.encoder_version, 
         pretrained=cfg.model.pretrained,
     )
+
+    if cfg.model.get("external_weights"):
+        load_external_weights(backbone, cfg.model.external_weights)
 
     training_mode = TrainingMode(cfg.training_mode)
     space_type = Space(cfg.space.name)
