@@ -46,14 +46,14 @@ stage_map:
 stage_name: ${stage_map.${training_mode}}
 
 # ------------------ Paths ----------------
-results_path: results_final/
+checkpoints_path: checkpoints/
 model_path: ${hydra:run.dir}/${stage_name}/models
 logs_path: ${hydra:run.dir}/${stage_name}/logs
 
 # ------------------ Hydra Runtime Settings ----------------
 hydra:
   run:
-    dir: ${results_path}/${experiment}/${stage_name}  # working directory for this run
+    dir: ${checkpoints_path}/${experiment}/${stage_name}  # working directory for this run
 # ------------------ Wandb ----------------
 
 wandb:

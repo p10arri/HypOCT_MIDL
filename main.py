@@ -20,10 +20,10 @@ def pretrained_checkpoint(cfg: DictConfig) -> Path:
 
     Set `pretrain_experiment=<name>` when the linear-eval run has a different
     experiment name than its pretraining run; otherwise `experiment` is used.
-    Paths follow the current layout: <results>/<exp>/pretrain/pretrain/models.
+    Paths follow the current layout: <checkpoints>/<exp>/pretrain/pretrain/models.
     """
     pretrain_exp = cfg.get("pretrain_experiment") or cfg.experiment
-    return Path(cfg.results_path) / pretrain_exp / "pretrain" / "pretrain" / "models" / "best_model.pt"
+    return Path(cfg.checkpoints_path) / pretrain_exp / "pretrain" / "pretrain" / "models" / "best_model.pt"
 
 
 @hydra.main(config_path="config", config_name="config.yaml", version_base="1.3")
@@ -33,12 +33,12 @@ def main(cfg: DictConfig):
     stage_name = cfg.stage_name
     fast_dev_run = cfg.get("fast_dev_run", False)
 
-    # Redirect outputs BEFORE anything is written, so dev runs never touch real results
+    # Redirect outputs BEFORE anything is written, so dev runs never touch real checkpoints
     if fast_dev_run:
         cfg.wandb.mode = "disabled"
-        cfg.results_path = "results/dev_trash"
-        cfg.model_path = "results/dev_trash/models"
-        cfg.logs_path = "results/dev_trash/logs"
+        cfg.checkpoints_path = "checkpoints/dev_trash"
+        cfg.model_path = "checkpoints/dev_trash/models"
+        cfg.logs_path = "checkpoints/dev_trash/logs"
 
     # Logging
     os.makedirs(cfg.logs_path, exist_ok=True)

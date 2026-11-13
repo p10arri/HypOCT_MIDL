@@ -62,7 +62,7 @@ echo "🚀 Starting MIDL Experiment Suite (fast_dev_run=$FAST_DEV_RUN)"
 
 ### ----- 1. Supervised End-to-End (all datasets) -----
 # stage_name=end-to-end trains the full model from scratch (no pretrained weights).
-# Checkpoints: results_final/<experiment>/end-to-end/end-to-end/models/best_model.pt
+# Checkpoints: checkpoints/<experiment>/end-to-end/end-to-end/models/best_model.pt
 for DATASET in nineclasses kermany octdl; do
     run "SupervisedE2E_${E2E_AUG^}_${DATASET}" \
         data=$DATASET \
@@ -78,8 +78,8 @@ for DATASET in nineclasses kermany octdl; do
 done
 
 ### ----- 2. Contrastive Pretraining (nineclasses) + 3. Linear Evaluation (all datasets) -----
-# Pretraining checkpoints:  results_final/<pretrain>/pretrain/pretrain/models/best_model.pt
-# Linear-eval checkpoints:  results_final/<pretrain>_LINEVAL_<dataset>_<aug>/linear_eval/linear_eval/models/best_model.pt
+# Pretraining checkpoints:  checkpoints/<pretrain>/pretrain/pretrain/models/best_model.pt
+# Linear-eval checkpoints:  checkpoints/<pretrain>_LINEVAL_<dataset>_<aug>/linear_eval/linear_eval/models/best_model.pt
 PRETRAIN_DATASET="nineclasses"
 declare -A SPACE_PREFIX=( [euclidean]="EucViT" [spherical]="SphViT" [hyperbolic]="HypViT" )
 
