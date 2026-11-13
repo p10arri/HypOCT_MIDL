@@ -1,0 +1,5 @@
+model,nineclasses,kermany,octdl
+SupervisedE2E,0.6981,0.8659,0.7004
+EucViT,0.4878,0.6012,0.2088
+SphViT,0.6016,0.4507,0.2741
+HypViT,0.6289,0.7721,0.2365
