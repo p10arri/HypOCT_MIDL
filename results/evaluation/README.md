@@ -115,9 +115,9 @@ Bold: best of the three frozen models. All models are evaluated on the test spli
 
 Per-class ROC AUC:
 
-![9C](nineclasses/roc_auc_comparison.png)
-![KERMANY](kermany/roc_auc_comparison.png)
-![OCTDL](octdl/roc_auc_comparison.png)
+![9C](plots/nineclasses/roc_auc_comparison.png)
+![KERMANY](plots/kermany/roc_auc_comparison.png)
+![OCTDL](plots/octdl/roc_auc_comparison.png)
 
 
 ## Confusion Matrices and Embedding Projection Report

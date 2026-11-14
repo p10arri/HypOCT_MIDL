@@ -24,12 +24,12 @@ Figures are in `plots/<dataset>/<model>/`: `cm_<dataset>_<model>.png` for the co
 
 <table>
 <tr>
-<td align="center"><b>EucViT</b><br><img src="plots/nineclasses/EucViT/cm_nineclasses_EucViT.png" width="100%"></td>
-<td align="center"><b>HypViT</b><br><img src="plots/nineclasses/HypViT/cm_nineclasses_HypViT.png" width="100%"></td>
+<td align="center"><b>EucViT</b><br><img src="plots/nineclasses/EucViT/confusion_matrix.png" width="100%"></td>
+<td align="center"><b>HypViT</b><br><img src="plots/nineclasses/HypViT/confusion_matrix.png" width="100%"></td>
 </tr>
 <tr>
-<td align="center"><b>SphViT</b><br><img src="plots/nineclasses/SphViT/cm_nineclasses_SphViT.png" width="100%"></td>
-<td align="center"><b>SupervisedE2E</b><br><img src="plots/nineclasses/SupervisedE2E/cm_nineclasses_SupervisedE2E.png" width="100%"></td>
+<td align="center"><b>SphViT</b><br><img src="plots/nineclasses/SphViT/confusion_matrix.png" width="100%"></td>
+<td align="center"><b>SupervisedE2E</b><br><img src="plots/nineclasses/SupervisedE2E/confusion_matrix.png" width="100%"></td>
 </tr>
 </table>
 
@@ -74,12 +74,12 @@ Observations:
 
 <table>
 <tr>
-<td align="center"><b>EucViT</b> (Euclidean)<br><img src="plots/nineclasses/EucViT/emb_nineclasses_EucViT.png" width="100%"></td>
-<td align="center"><b>HypViT</b> (Poincaré disk)<br><img src="plots/nineclasses/HypViT/emb_nineclasses_HypViT.png" width="100%"></td>
+<td align="center"><b>EucViT</b> (Euclidean)<br><img src="plots/nineclasses/EucViT/embedding_projection.png" width="100%"></td>
+<td align="center"><b>HypViT</b> (Poincaré disk)<br><img src="plots/nineclasses/HypViT/embedding_projection.png" width="100%"></td>
 </tr>
 <tr>
-<td align="center"><b>SphViT</b> (spherical)<br><img src="plots/nineclasses/SphViT/emb_nineclasses_SphViT.png" width="100%"></td>
-<td align="center"><b>SupervisedE2E</b> (Euclidean)<br><img src="plots/nineclasses/SupervisedE2E/emb_nineclasses_SupervisedE2E.png" width="100%"></td>
+<td align="center"><b>SphViT</b> (spherical)<br><img src="plots/nineclasses/SphViT/embedding_projection.png" width="100%"></td>
+<td align="center"><b>SupervisedE2E</b> (Euclidean)<br><img src="plots/nineclasses/SupervisedE2E/embedding_projection.png" width="100%"></td>
 </tr>
 </table>
 
@@ -97,12 +97,12 @@ Observations:
 
 <table>
 <tr>
-<td align="center"><b>EucViT</b><br><img src="plots/kermany/EucViT/cm_kermany_EucViT.png" width="100%"></td>
-<td align="center"><b>HypViT</b><br><img src="plots/kermany/HypViT/cm_kermany_HypViT.png" width="100%"></td>
+<td align="center"><b>EucViT</b><br><img src="plots/kermany/EucViT/confusion_matrix.png" width="100%"></td>
+<td align="center"><b>HypViT</b><br><img src="plots/kermany/HypViT/confusion_matrix.png" width="100%"></td>
 </tr>
 <tr>
-<td align="center"><b>SphViT</b><br><img src="plots/kermany/SphViT/cm_kermany_SphViT.png" width="100%"></td>
-<td align="center"><b>SupervisedE2E</b><br><img src="plots/kermany/SupervisedE2E/cm_kermany_SupervisedE2E.png" width="100%"></td>
+<td align="center"><b>SphViT</b><br><img src="plots/kermany/SphViT/confusion_matrix.png" width="100%"></td>
+<td align="center"><b>SupervisedE2E</b><br><img src="plots/kermany/SupervisedE2E/confusion_matrix.png" width="100%"></td>
 </tr>
 </table>
 
@@ -135,12 +135,12 @@ Observations:
 
 <table>
 <tr>
-<td align="center"><b>EucViT</b> (Euclidean)<br><img src="plots/kermany/EucViT/emb_kermany_EucViT.png" width="100%"></td>
-<td align="center"><b>HypViT</b> (Poincaré disk)<br><img src="plots/kermany/HypViT/emb_kermany_HypViT.png" width="100%"></td>
+<td align="center"><b>EucViT</b> (Euclidean)<br><img src="plots/kermany/EucViT/embedding_projection.png" width="100%"></td>
+<td align="center"><b>HypViT</b> (Poincaré disk)<br><img src="plots/kermany/HypViT/embedding_projection.png" width="100%"></td>
 </tr>
 <tr>
-<td align="center"><b>SphViT</b> (spherical)<br><img src="plots/kermany/SphViT/emb_kermany_SphViT.png" width="100%"></td>
-<td align="center"><b>SupervisedE2E</b> (Euclidean)<br><img src="plots/kermany/SupervisedE2E/emb_kermany_SupervisedE2E.png" width="100%"></td>
+<td align="center"><b>SphViT</b> (spherical)<br><img src="plots/kermany/SphViT/embedding_projection.png" width="100%"></td>
+<td align="center"><b>SupervisedE2E</b> (Euclidean)<br><img src="plots/kermany/SupervisedE2E/embedding_projection.png" width="100%"></td>
 </tr>
 </table>
 
@@ -158,12 +158,12 @@ Observations:
 
 <table>
 <tr>
-<td align="center"><b>EucViT</b><br><img src="plots/octdl/EucViT/cm_octdl_EucViT.png" width="100%"></td>
-<td align="center"><b>HypViT</b><br><img src="plots/octdl/HypViT/cm_octdl_HypViT.png" width="100%"></td>
+<td align="center"><b>EucViT</b><br><img src="plots/octdl/EucViT/confusion_matrix.png" width="100%"></td>
+<td align="center"><b>HypViT</b><br><img src="plots/octdl/HypViT/confusion_matrix.png" width="100%"></td>
 </tr>
 <tr>
-<td align="center"><b>SphViT</b><br><img src="plots/octdl/SphViT/cm_octdl_SphViT.png" width="100%"></td>
-<td align="center"><b>SupervisedE2E</b><br><img src="plots/octdl/SupervisedE2E/cm_octdl_SupervisedE2E.png" width="100%"></td>
+<td align="center"><b>SphViT</b><br><img src="plots/octdl/SphViT/confusion_matrix.png" width="100%"></td>
+<td align="center"><b>SupervisedE2E</b><br><img src="plots/octdl/SupervisedE2E/confusion_matrix.png" width="100%"></td>
 </tr>
 </table>
 
@@ -208,8 +208,8 @@ Observations:
 
 <table>
 <tr>
-<td align="center"><b>EucViT</b> (Euclidean)<br><img src="plots/octdl/EucViT/emb_octdl_EucViT.png" width="100%"></td>
-<td align="center"><b>HypViT</b> (Poincaré disk)<br><img src="plots/octdl/HypViT/emb_octdl_HypViT.png" width="100%"></td>
+<td align="center"><b>EucViT</b> (Euclidean)<br><img src="plots/octdl/EucViT/embedding_projection.png" width="100%"></td>
+<td align="center"><b>HypViT</b> (Poincaré disk)<br><img src="plots/octdl/HypViT/embedding_projection.png" width="100%"></td>
 </tr>
 <tr>
 <td align="center"><b>SphViT</b> (spherical)<br><img src="plots/octdl/SphViT/emb_octdl_SphViT.png" width="100%"></td>
