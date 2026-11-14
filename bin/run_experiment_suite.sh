@@ -45,10 +45,10 @@ run() {
     echo "⚡ Running: $name"
     echo "------------------------------------------------"
     if [ "$DRY_RUN" = "1" ]; then
-        echo "python main.py experiment=$name fast_dev_run=$FAST_DEV_RUN $*"
+        echo "python train.py experiment=$name fast_dev_run=$FAST_DEV_RUN $*"
         return 0
     fi
-    if python main.py experiment="$name" fast_dev_run="$FAST_DEV_RUN" "$@"; then
+    if python train.py experiment="$name" fast_dev_run="$FAST_DEV_RUN" "$@"; then
         echo -e "✅ Finished: $name\n"
         return 0
     else

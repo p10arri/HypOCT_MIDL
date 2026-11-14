@@ -21,11 +21,9 @@ logs/
 
 wandb/
 
-# Ignore hydra configs and models
-# results/**/**/.hydra/hydra.yaml
-# results/**/**/.hydra/overrides.yaml
-# results/**/**/models/
-# results/**/**/main.log
+# Ignore embeddings
+/results/embeddings/
+
 
 # Ignore saved models
 checkpoints/*
@@ -33,10 +31,5 @@ checkpoints/*
 
 
 !gridsearch/results/data_plots/
-
-
-
-
-
 
 *.log
