@@ -212,8 +212,8 @@ Observations:
 <td align="center"><b>HypViT</b> (Poincaré disk)<br><img src="plots/octdl/HypViT/embedding_projection.png" width="100%"></td>
 </tr>
 <tr>
-<td align="center"><b>SphViT</b> (spherical)<br><img src="plots/octdl/SphViT/emb_octdl_SphViT.png" width="100%"></td>
-<td align="center"><b>SupervisedE2E</b> (Euclidean)<br><img src="plots/octdl/SupervisedE2E/emb_octdl_SupervisedE2E.png" width="100%"></td>
+<td align="center"><b>SphViT</b> (spherical)<br><img src="plots/octdl/SphViT/embedding_projection.png" width="100%"></td>
+<td align="center"><b>SupervisedE2E</b> (Euclidean)<br><img src="plots/octdl/SupervisedE2E/embedding_projection.png" width="100%"></td>
 </tr>
 </table>
 
