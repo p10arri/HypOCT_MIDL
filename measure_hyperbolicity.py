@@ -44,9 +44,9 @@ EMB_DIR = Path("results/embeddings")
 OUT_CSV = Path("results/hyperbolicity/hyperbolicity_retfound.csv")
 DEFAULT_WEIGHTS = "checkpoints/external/RETFound_mae_natureOCT.pth"
 RETFOUND = "RETFound-pretrained"
-VIT_IMAGENET = "ViT-B-ImageNet"  # HypViT's ViT-Base without pretraining
-VIT_RANDOM = "ViT-B-random"      # HypViT's ViT-Base without pretraining with random initialization
-SOURCE_FAMILY = "HypViT"         # runs whose config defines the ViT-Base backbone
+VIT_IMAGENET = "ViT-B-ImageNet"  # ViT-Base without pretraining
+VIT_RANDOM = "ViT-B-random"      # ViT-Base with random initialization
+SOURCE_FAMILY = "ViT"
 
 # Splits pooled per dataset (default: train only)
 DEFAULT_SPLITS = ["train"]
@@ -156,7 +156,7 @@ def build_retfound_backbone(cfg: DictConfig, weights: Path, device: str) -> torc
 
 
 def build_vit_backbone(cfg: DictConfig, n_classes: int, random_init: bool, device: str) -> torch.nn.Module:
-    """HypViT's backbone as build_model() creates it, before any training. No checkpoint is loaded."""
+    """ViT's backbone as build_model() creates it, before any training. No checkpoint is loaded."""
     backbone = build_model(cfg, n_classes).backbone
     if not isinstance(backbone, Transformer):
         raise TypeError(f"expected a Transformer backbone, got {type(backbone).__name__}")
@@ -168,7 +168,7 @@ def build_vit_backbone(cfg: DictConfig, n_classes: int, random_init: bool, devic
 
 
 def source_run(dataset: str, runs: Dict):
-    """A HypViT linear-eval run of this dataset: only its config is used (model, data, transforms)."""
+    """A ViT linear-eval run of this dataset: only its config is used (model, data, transforms)."""
     candidates = [r for (_, ds), r in sorted(runs.items()) if ds == dataset and r.family == SOURCE_FAMILY]
     for run in candidates:
         if run.checkpoint.exists():  # load_run_config locates the config from the checkpoint path
