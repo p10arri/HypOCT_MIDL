@@ -59,7 +59,7 @@ class Evaluator:
             elif self.training_mode == TrainingMode.CONTRASTIVE:
                 out = outputs['embeddings']
                 # Recall@1 is the target in validation stage
-                loss = torch.tensor(0.0).to(self.device) # Placeholder
+                loss = torch.tensor(0.0).to(self.device)
 
             else:
                 raise NotImplementedError(f"Evaluation run not implemented for TrainingMode:{self.training_mode}")
@@ -179,8 +179,12 @@ class Evaluator:
         if self.space == Space.HYPERBOLIC:
             manifold = PoincareBall(c=self.hyp_c)
             # Result is [N, N]. Negative because .topk(largest=True) expects similarity.
-            dist_m = -manifold.dist(x_emb.unsqueeze(1), x_emb.unsqueeze(0))
-
+            # dist_m = -manifold.dist(x_emb.unsqueeze(1), x_emb.unsqueeze(0))
+            # Modified to solve CUDE OOM
+            dist_m = -torch.cat([
+                                manifold.dist(x_emb[i:i + 64].unsqueeze(1), x_emb.unsqueeze(0))
+                                for i in range(0, x_emb.shape[0], 64)
+                            ], dim=0)
         elif self.space == Space.SPHERICAL:
             x_norm = nn.functional.normalize(x_emb, p=2, dim=1)
             dist_m = torch.mm(x_norm, x_norm.t())

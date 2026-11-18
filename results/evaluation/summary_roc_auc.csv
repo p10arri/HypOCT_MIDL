@@ -1,5 +1,14 @@
 model,nineclasses,kermany,octdl
 SupervisedE2E,0.9657,0.9863,0.9505
-EucViT,0.9415,0.9372,0.8914
-SphViT,0.8925,0.8364,0.8281
-HypViT,0.9503,0.9601,0.8985
+EucViT-pre-nineclasses,0.9415,0.9372,0.8914
+SphViT-pre-nineclasses,0.8925,0.8364,0.8281
+HypViT-pre-nineclasses,0.9503,0.9601,0.8985
+EucViT-pre-kermany,0.9495,0.98,0.9375
+SphViT-pre-kermany,0.8511,0.9549,0.8698
+HypViT-pre-kermany,0.9612,0.9833,0.955
+EucViT-pre-octdl,,0.8497,0.9055
+SphViT-pre-octdl,,0.7275,0.8517
+HypViT-pre-octdl,,0.8937,
+RETFound-Euc,0.9814,0.9879,0.962
+RETFound-Sph,0.7315,0.7568,0.7643
+RETFound-Hyp,0.9803,0.9744,0.8411

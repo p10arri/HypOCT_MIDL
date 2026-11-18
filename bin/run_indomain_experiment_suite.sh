@@ -1,26 +1,21 @@
 #!/bin/bash
 ### ----------------- MIDL EXPERIMENT SUITE: IN-DOMAIN PRETRAINING -----------------
 # Same recipe as bin/run_experiment_suit.sh, but the contrastive backbones are pretrained on
-# KERMANY and on OCTDL instead of nineclasses.
-#   1. Contrastive pretraining (Euclidean, Spherical, Hyperbolic) on each PRETRAIN_DATASET
+# KERMANY instead of nineclasses.
+#   1. Contrastive pretraining (Euclidean, Spherical, Hyperbolic) on KERMANY
 #   2. Linear evaluation of each pretrained backbone (frozen backbone + projector, new linear
-#      classifier) on its own dataset.
-#
-# Usage (from the repo root):
-#   bash bin/run_indomain_experiments.sh                          # kermany + octdl, matched eval
-#   CROSS_EVAL=1 bash bin/run_indomain_experiments.sh             # also kermany<->octdl transfer
-#   PRETRAIN_DATASETS="octdl" bash bin/run_indomain_experiments.sh
-#   PRE_EPOCHS=100 bash bin/run_indomain_experiments.sh           # shorter pretraining
-#   FAST_DEV_RUN=True bash bin/run_indomain_experiments.sh        # smoke test (linear eval skipped)
-#   DRY_RUN=1 bash bin/run_indomain_experiments.sh                # only print the commands
+#      classifier) on EVERY dataset in LIN_DATASETS (default: nineclasses kermany octdl)
+#   3. evaluate.py on all models
 #
 # A failed run is logged and the suite continues; failures are listed at the end.
 # Linear evaluation only runs if its pretraining run succeeded.
 
 FAST_DEV_RUN="${FAST_DEV_RUN:-False}"
 DRY_RUN="${DRY_RUN:-0}"
-CROSS_EVAL="${CROSS_EVAL:-0}"
-read -ra PRETRAIN_DATASETS <<< "${PRETRAIN_DATASETS:-kermany octdl}"
+RUN_EVAL="${RUN_EVAL:-1}"      # run evaluate.py at the end (0 = skip)
+EVAL_ARGS="${EVAL_ARGS:-}"     # e.g. EVAL_ARGS="--datasets kermany octdl"
+read -ra PRETRAIN_DATASETS <<< "${PRETRAIN_DATASETS:-kermany}"
+read -ra LIN_DATASETS <<< "${LIN_DATASETS:-nineclasses kermany octdl}"
 
 MODEL="vit"
 
@@ -57,19 +52,13 @@ run() {
     fi
 }
 
-echo "🚀 Starting in-domain MIDL suite (pretrain on: ${PRETRAIN_DATASETS[*]}, cross_eval=$CROSS_EVAL, fast_dev_run=$FAST_DEV_RUN)"
+echo "🚀 Starting in-domain MIDL suite (pretrain on: ${PRETRAIN_DATASETS[*]}, linear eval on: ${LIN_DATASETS[*]}, fast_dev_run=$FAST_DEV_RUN)"
 
 declare -A SPACE_PREFIX=( [euclidean]="EucViT" [spherical]="SphViT" [hyperbolic]="HypViT" )
 
 # Pretraining checkpoints:  checkpoints/<pretrain>/pretrain/pretrain/models/best_model.pt
 # Linear-eval checkpoints:  checkpoints/<pretrain>_LINEVAL_<dataset>_<aug>/linear_eval/linear_eval/models/best_model.pt
 for PRETRAIN_DATASET in "${PRETRAIN_DATASETS[@]}"; do
-    if [ "$CROSS_EVAL" = "1" ]; then
-        LIN_DATASETS=("${PRETRAIN_DATASETS[@]}")
-    else
-        LIN_DATASETS=("$PRETRAIN_DATASET")
-    fi
-
     for SPACE in euclidean spherical hyperbolic; do
         PRETRAIN_EXP="${SPACE_PREFIX[$SPACE]}_OCTHeavy_${PRETRAIN_DATASET}"
 
@@ -110,6 +99,23 @@ for PRETRAIN_DATASET in "${PRETRAIN_DATASETS[@]}"; do
         done
     done
 done
+
+### ----- Evaluation of all models (writes results/evaluation/) -----
+# Runs even if some training runs failed: evaluate.py skips missing checkpoints with a warning.
+echo "------------------------------------------------"
+if [ "$DRY_RUN" = "1" ]; then
+    echo "python evaluate.py $EVAL_ARGS"
+elif [ "$FAST_DEV_RUN" = "True" ] || [ "$RUN_EVAL" != "1" ]; then
+    echo "⏭️  Skipping evaluate.py"
+else
+    echo "⚡ Running: evaluate.py $EVAL_ARGS"
+    if python evaluate.py $EVAL_ARGS; then
+        echo -e "✅ Finished: evaluate.py\n"
+    else
+        echo -e "❌ Failed: evaluate.py\n"
+        FAILED+=("evaluate.py")
+    fi
+fi
 
 echo "================================================"
 if [ ${#FAILED[@]} -eq 0 ]; then

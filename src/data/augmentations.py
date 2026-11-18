@@ -27,18 +27,24 @@ from src.data.oct_trasnformations import (
     BatchWrapper
 )
 from src.utils.enums import Augmentation, TrainingMode
+from timm.data.constants import IMAGENET_DEFAULT_MEAN, IMAGENET_DEFAULT_STD
+
 
 def get_augmentations(cfg):
     training_mode = TrainingMode(cfg.training_mode)
     mode = Augmentation(cfg.augmentations.name)
     aug_params = cfg.augmentations.parameters
 
+    norm = cfg.model.get("input_norm", "zscore")
+    if norm != "zscore" and mode != Augmentation.NORMAL:
+        raise ValueError(f"input_norm={norm} is only implemented for augmentations=normal")
+    
     # use two augmentations for PairwiseCELoss
     two_views = training_mode == TrainingMode.CONTRASTIVE
     train_transform = None
 
     if mode == Augmentation.NORMAL:
-        train_transform = NormalAugmentations(**aug_params, two_views=two_views)  
+        train_transform = NormalAugmentations(**aug_params, two_views=two_views, norm=norm)
     elif mode == Augmentation.HEAVY:
         train_transform = HeavyAugmentations(**aug_params, two_views=two_views)  
     elif mode == Augmentation.OCT_NORMAL:
@@ -48,15 +54,8 @@ def get_augmentations(cfg):
     else:
         raise ValueError(f"Unsupported augmentation mode: {mode}")
 
-    test_transform = TestTransform(image_size=cfg.data.image_size, two_views=two_views)
+    test_transform = TestTransform(image_size=cfg.data.image_size, two_views=two_views, norm=norm)
     return train_transform, test_transform
-
-# # classification OCT Taha
-# train_transform = Compose([RandomAffine(0,(0.05,0.05),fill=0, interpolation=InterpolationMode.BILINEAR),
-#                                       RandomRotation(degrees=rotation, interpolation=InterpolationMode.BILINEAR),
-#                                       RandomHorizontalFlip(),
-#                                       ConvertImageDtype(torch.float32),
-#                                       Normalize(*NORM)])
 
 class ZScoreNormalize:
     """
@@ -71,7 +70,13 @@ class ZScoreNormalize:
         std = x.std(dim=(1, 2), keepdim=True)
         return (x - mean) / (std + self.eps)
     
-# NOTE: normalize_mean or normalize_std parameters are integrated but not implemented.Class ZScoreNormalize used instead. Kept for consistency with GridSearch experiments.
+
+def build_norm(kind: str):
+    if kind == "zscore":
+        return ZScoreNormalize()
+    if kind == "imagenet":
+        return Normalize(IMAGENET_DEFAULT_MEAN, IMAGENET_DEFAULT_STD)
+    raise ValueError(f"Unknown input_norm: {kind}")
 
 class OCTNormalAugmentations(object):
     def __init__(self, 
@@ -128,7 +133,8 @@ class NormalAugmentations:
         horizontal_flip_prob: float = 0.5,
         normalize_mean: list = [0.485, 0.456, 0.406],
         normalize_std: list = [0.229, 0.224, 0.225],
-        two_views: bool = False
+        two_views: bool = False,
+        norm: str = "zscore"
     ):
         self.two_views = two_views
         self.transform = Compose([
@@ -142,7 +148,7 @@ class NormalAugmentations:
             ),
             RandomHorizontalFlip(p=horizontal_flip_prob),
             ToTensor(),
-            ZScoreNormalize(),
+            build_norm(norm),
         ])
     
     def __call__(self, sample):
@@ -229,7 +235,8 @@ class TestTransform:
                 image_size: int = 224, 
                 normalize_mean: list = [0.485, 0.456, 0.406],
                 normalize_std: list = [0.229, 0.224, 0.225],
-                two_views: bool = False):
+                two_views: bool = False,
+                norm: str = "zscore"):
         
         self.two_views = two_views
         # Resize to 256 then center crop to 224
@@ -241,7 +248,7 @@ class TestTransform:
             Resize(resize_dim, interpolation=InterpolationMode.BICUBIC),
             CenterCrop(image_size),
             ToTensor(),
-            ZScoreNormalize(),
+            build_norm(norm)
         ])
 
     def __call__(self, sample):

@@ -1,0 +1,7 @@
+#!/bin/bash
+set -e
+python train.py experiment=HypViT_OCTHeavy_kermany fast_dev_run=False data=kermany model=vit space=hyperbolic augmentations=oct_heavy training_mode=contrastive optimizer.lr=1e-4 optimizer.weight_decay=1e-4 optimizer.warmup_epochs=15 trainer.epochs=300 trainer.early_stopping_patience=null
+python train.py experiment=HypViT_OCTHeavy_kermany_LINEVAL_nineclasses_normal fast_dev_run=False ++pretrain_experiment=HypViT_OCTHeavy_kermany data=nineclasses model=vit space=hyperbolic augmentations=normal training_mode=supervised optimizer.lr=1e-3 optimizer.weight_decay=1e-4 optimizer.warmup_epochs=10 trainer.epochs=100 trainer.eval_frequency=5 trainer.early_stopping_patience=15
+python train.py experiment=HypViT_OCTHeavy_kermany_LINEVAL_kermany_normal fast_dev_run=False ++pretrain_experiment=HypViT_OCTHeavy_kermany data=kermany model=vit space=hyperbolic augmentations=normal training_mode=supervised optimizer.lr=1e-3 optimizer.weight_decay=1e-4 optimizer.warmup_epochs=10 trainer.epochs=100 trainer.eval_frequency=5 trainer.early_stopping_patience=15
+python train.py experiment=HypViT_OCTHeavy_kermany_LINEVAL_octdl_normal fast_dev_run=False ++pretrain_experiment=HypViT_OCTHeavy_kermany data=octdl model=vit space=hyperbolic augmentations=normal training_mode=supervised optimizer.lr=1e-3 optimizer.weight_decay=1e-4 optimizer.warmup_epochs=10 trainer.epochs=100 trainer.eval_frequency=5 trainer.early_stopping_patience=15
+python evaluate.py

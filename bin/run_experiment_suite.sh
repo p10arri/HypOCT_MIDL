@@ -123,7 +123,23 @@ for SPACE in euclidean spherical hyperbolic; do
     done
 done
 
-### ----- Summary -----
+### ----- Evaluation of all models-----
+# Runs even if some training runs failed: evaluate.py skips missing checkpoints with a warning.
+echo "------------------------------------------------"
+if [ "$DRY_RUN" = "1" ]; then
+    echo "python evaluate.py $EVAL_ARGS"
+elif [ "$FAST_DEV_RUN" = "True" ] || [ "$RUN_EVAL" != "1" ]; then
+    echo "⏭️  Skipping evaluate.py"
+else
+    echo "⚡ Running: evaluate.py $EVAL_ARGS"
+    if python evaluate.py $EVAL_ARGS; then
+        echo -e "✅ Finished: evaluate.py\n"
+    else
+        echo -e "❌ Failed: evaluate.py\n"
+        FAILED+=("evaluate.py")
+    fi
+fi
+
 echo "================================================"
 if [ ${#FAILED[@]} -eq 0 ]; then
     echo "🏁 All runs finished successfully."
