@@ -249,3 +249,27 @@ Per-class ROC AUC, one figure per pretraining group (each with SupervisedE2E as 
 ## Confusion matrices and embedding projection report
 
 - [Confusion matrices and embeddings](confusion_embeddings_report.md): per-class analysis with plots
+
+### AUC vs. confusion matrix
+
+- **Confusion matrix:** one hard decision per sample, the class with the highest score (argmax).
+  Rows are the true class, columns the predicted class, and the diagonal is the per-class recall.
+  It depends on where the decision boundary lies, so class imbalance and calibration change it.
+- **ROC AUC (one-vs-rest):** for each class, the probability that a random sample of that class
+  gets a higher score for it than a random sample of any other class. It uses no threshold and
+  no argmax, so it measures the ranking only and is not changed by calibration.
+
+A class can therefore have a high AUC and a low recall at the same time: its samples are ranked
+above the others, but they still lose the argmax to a frequent or similar class (e.g. RETFound-Euc
+on KERMANY: DME AUC 0.988 but recall 0.257; see finding 17).
+
+> [!NOTE]
+> **Calibrated vs. uncalibrated numbers.** The accuracy, balanced accuracy, macro-F1 and per-class
+> recall in this report are the **calibrated** (`logitadj_`) values: the classifier's decision is
+> re-adjusted on the validation split to correct for class imbalance (`src/calibration.py`).
+>
+> For the hyperbolic models this was checked against `results/evaluation_curvature/` (e.g. HypViT-9C on
+> 9C: 0.687 calibrated vs 0.612 uncalibrated). The confusion matrices in
+> [confusion_embeddings_report.md](confusion_embeddings_report.md) show the **uncalibrated** argmax,
+> so their diagonal is lower for rare classes than the recall here (e.g. HypViT-9C CNV1: 0.20 in
+> the matrix vs 0.533 in this report). ROC AUC and retrieval are the same in both.
