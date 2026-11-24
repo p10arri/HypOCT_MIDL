@@ -11,13 +11,16 @@ standard hyperbolic models of the main experiment, which were trained with c = 0
     python evaluate_curvature.py --plots-only              # only rebuild tables + plots from the CSV
 
 Reuses evaluate.py (same metrics, calibration, per-model plots); only the folder parsing and
-the output location differ.
+the output location differ, so results/evaluation/ (main experiments) is left untouched.
 
     folder in checkpoints/                              model name                 group
     HypViT_c<c>_OCTHeavy_<pre>_LINEVAL_<ds>_<aug>       HypViT-c<c>-pre-<pre>      HypViT-pre-<pre>
     HypRETFound_c<c>_LINEVAL_<ds>_<aug>                 RETFound-c<c>-Hyp          RETFound-Hyp
     HypViT_OCTHeavy_<pre>_LINEVAL_<ds>_<aug>            HypViT-c0.1-pre-<pre>      HypViT-pre-<pre>   (standard)
     RETFound_Hyp_LINEVAL_<ds>_<aug>                     RETFound-c0.1-Hyp          RETFound-Hyp       (standard)
+
+The curvature of the standard models is set with --standard-curvature (default 0.1) and checked
+against the curvature saved in each run's .hydra/config.yaml.
 
 Outputs (in results/evaluation_curvature/):
     evaluation_summary.csv           one row per (model, dataset), with 'curvature', 'group' and
@@ -50,6 +53,10 @@ PLOTS_DIR = EVAL_DIR / "plots"
 CURVE_METRICS = ["roc_auc", "balanced_accuracy", "f1_macro", "accuracy"]
 GROUP_FILE = {"HypViT-pre-nineclasses": "pre-nineclasses", "HypViT-pre-kermany": "pre-kermany",
               "RETFound-Hyp": "retfound"}
+# only these groups go into tables and plots (e.g. the standard HypViT-pre-octdl run is left out),
+# with a fixed colour each so the panels and the legend match
+GROUP_COLOR = {"HypViT-pre-kermany": "tab:blue", "HypViT-pre-nineclasses": "tab:orange",
+               "RETFound-Hyp": "tab:green"}
 
 # evaluate.run_evaluation() writes to these module globals -> redirect them
 ev.EVAL_DIR, ev.SUMMARY_CSV, ev.PLOTS_DIR = EVAL_DIR, SUMMARY_CSV, PLOTS_DIR
@@ -169,7 +176,8 @@ def plot_curvature_curves(df: pd.DataFrame):
         for ax, ds in zip(axes[0], datasets):
             for group, g in df[df["dataset"] == ds].groupby("group"):
                 g = g.sort_values("curvature")
-                line, = ax.plot(g["curvature"], g[metric], marker="o", label=group)
+                line, = ax.plot(g["curvature"], g[metric], marker="o", label=group,
+                                color=GROUP_COLOR.get(group))
                 std = g[g["standard"]]
                 if not std.empty:  # standard model of the main experiment
                     ax.plot(std["curvature"], std[metric], marker="*", markersize=14, linestyle="none",
@@ -273,6 +281,10 @@ def main():
 
     df = add_curvature_columns()
     if df is not None:
+        other = sorted(set(df["group"]) - set(GROUP_COLOR))
+        if other:
+            logger.info(f"Left out of tables and plots (kept in the CSV): {', '.join(other)}")
+        df = df[df["group"].isin(GROUP_COLOR)]
         write_curvature_tables(df)
         ev._safe("curvature curves", plot_curvature_curves, df)
         ev._safe("ROC AUC comparison plots", plot_roc_comparisons, df)
