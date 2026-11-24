@@ -1,0 +1,10 @@
+group,dataset,0.01,0.05,0.3,0.5,1.0
+HypViT-pre-kermany,kermany,0.8218,0.8507,0.8384,0.865,0.822
+HypViT-pre-kermany,nineclasses,0.5983,0.644,0.6308,0.5812,0.539
+HypViT-pre-kermany,octdl,0.5634,0.614,0.6593,0.4937,0.4242
+HypViT-pre-nineclasses,kermany,0.8,0.8256,0.8332,0.7742,0.7146
+HypViT-pre-nineclasses,nineclasses,0.5535,0.6243,0.5895,0.5448,0.5573
+HypViT-pre-nineclasses,octdl,0.4186,0.4205,0.5898,0.4827,0.4789
+RETFound-Hyp,kermany,0.7088,0.7837,0.8049,0.7464,0.7747
+RETFound-Hyp,nineclasses,0.499,0.7267,0.6326,0.5853,0.583
+RETFound-Hyp,octdl,0.3074,0.2907,0.6659,0.5592,0.5615

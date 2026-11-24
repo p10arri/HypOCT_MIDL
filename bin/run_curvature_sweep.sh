@@ -28,7 +28,7 @@ CURV_KEY="${CURV_KEY:-space.curvature}"
 
 # Models
 MODEL="vit"
-RETFOUND_MODEL="${RETFOUND_MODEL:-retfound}"
+RETFOUND_MODEL="${RETFOUND_MODEL:-retfound_mae}"
 read -ra RETFOUND_ARGS <<< "${RETFOUND_ARGS:-}"
 
 # Contrastive pretraining
