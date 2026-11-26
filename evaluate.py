@@ -6,6 +6,8 @@ Evaluate every model found in checkpoints/ on its own test set.
     python evaluate.py --pretrain kermany retfound    # only models with this pretraining
     python evaluate.py --models HypViT RETFound       # substring match on the model name
     python evaluate.py --device cpu
+    python evaluate.py --centroids                    # + cross-dataset centroid analysis at the end
+    python evaluate.py --centroids-only               # only the centroid analysis (cached features)
 
 Models are discovered from the folder names in checkpoints/ (no hard-coded list) and
 named <model>-pre-<pretraining dataset>.
@@ -23,9 +25,20 @@ Outputs (in results/evaluation/):
     summary_<metric>.csv     model x dataset table, ready for the paper
                              (also logitadj_* / biasoff_*: test metrics after recalibrating the
                              head on the validation split, see src/calibration.py)
-    plots/<dataset>/<model>/ embeddings, confusion matrix, per-class ROC AUC
+    plots/<dataset>/<model>/ embeddings, confusion matrix, per-class ROC AUC,
+                             hyperbolic models only: tangent_projection.png (tangent vectors at the
+                             origin, before expmap0, Euclidean UMAP) and tangent_features.npz (cache of
+                             tangent vectors and ball embeddings)
     plots/<dataset>/roc_auc_comparison.png            all models of the dataset
     plots/<dataset>/roc_auc_comparison_<group>.png    one group per pretraining (+ SupervisedE2E)
+    centroids/<backbone>/tangent_projection.png       KERMANY + NINECLASSES + OCTDL test samples of one
+                                                      hyperbolic backbone, tangent space at the origin (PCA)
+    centroids/<backbone>/embedding_projection.png     the same samples on the Poincare disk (UMAP)
+    centroids/<backbone>/centroid_projection.png      tangent space (PCA) with the class centroids
+    centroids/<backbone>/centroid_embedding_projection.png  Poincare disk (UMAP) with the class centroids
+    centroids/<backbone>/<dataset>/*.png              the same three plots for each dataset alone
+    centroids/<backbone>/centroids.csv                distances of every class centroid
+    centroids/cnv_centroid_distances.csv / .md        KERMANY.CNV vs NINECLASSES.CNV1-3 (and OCTDL.AMD)
 Missing checkpoints are skipped with a warning. Exit code 1 if any model failed.
 """
 import argparse
@@ -35,12 +48,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 import torch
 from loguru import logger
 from omegaconf import OmegaConf
-import numpy as np
-
 
 from src.calibration import METHODS as CALIBRATION_METHODS, calibrate
 from src.data.augmentations import get_augmentations
@@ -48,6 +60,7 @@ from src.data.factory import build_loader, class_names, num_classes
 from src.evaluator import Evaluator
 from src.model.builder import build_model
 from src.utils.enums import Space, TrainingMode
+from src.utils.geoopt_plusplus_math import _dist, _dist0, _expmap, _logmap, _weighted_midpoint
 from src.visualizer import Visualizer
 
 # ==========================================
@@ -70,13 +83,17 @@ RE_PRETRAIN = re.compile(r"^(?:" + _ARCH + r")_OCTHeavy_(?:" + _DS + r")$")  # p
 EVAL_DIR = Path("results/evaluation")
 SUMMARY_CSV = EVAL_DIR / "evaluation_summary.csv"
 PLOTS_DIR = EVAL_DIR / "plots"
+CENTROID_DIR = EVAL_DIR / "centroids"
 K_LIST = [1, 2, 4, 8, 16, 32]
 TABLE_METRICS = ["roc_auc", "balanced_accuracy", "f1_macro", "accuracy",
                  *[f"{m}_{k}" for m in CALIBRATION_METHODS for k in ["balanced_accuracy", "f1_macro", "accuracy"]]]
 
-CENTROID_DIR = EVAL_DIR / "centroids"
+# Tangent-space features (hyperbolic models only)
 FEATURES_FILE = "tangent_features.npz"
+
+# Centroid analysis
 DS_LABEL = {"nineclasses": "NINECLASSES", "kermany": "KERMANY", "octdl": "OCTDL"}
+# Classes of the CNV comparison; OCTDL has no CNV label, AMD is its closest class
 CNV_REFERENCE = "KERMANY.CNV"
 CNV_CLASSES = ["KERMANY.CNV", "NINECLASSES.CNV1", "NINECLASSES.CNV2", "NINECLASSES.CNV3", "OCTDL.AMD"]
 # ==========================================
@@ -110,11 +127,13 @@ class ModelRun:
 
     @property
     def backbone_group(self) -> Optional[str]:
+        """Runs with the same frozen backbone: their backbone features are comparable across datasets."""
         if self.family in ARCHS:
-            return self.model
+            return self.model          # e.g. HypViT-pre-kermany (backbone frozen in every LINEVAL run)
         if self.family == "RETFound":
-            return "RETFound"
-        return None
+            return "RETFound"          # Euc / Sph / Hyp heads share the same RETFound backbone
+        return None                    # SupervisedE2E: a different backbone per dataset
+
 
 def parse_experiment(name: str) -> Optional[ModelRun]:
     """Folder name -> ModelRun, or None if the folder is not an evaluable model."""
@@ -212,83 +231,9 @@ def _safe(label: str, fn, *args, **kwargs) -> bool:
         logger.exception(f"{label} failed: {e}")
         return False
 
-def prepare_run(run, device_override=None) -> Optional[dict]:
-    register_custom_resolvers()
-    model_path = run.checkpoint
-    if not model_path.exists():
-        logger.warning(f"[{run.display_name}] checkpoint not found, skipping: {model_path}")
-        return None
-    cfg, config_path = load_run_config(model_path)
-    if cfg is None:
-        logger.error(f"[{run.display_name}] no config.yaml next to {model_path}")
-        return None
-    if cfg.data.dataset != run.dataset:
-        logger.error(f"[{run.display_name}] config says dataset={cfg.data.dataset}, expected {run.dataset}")
-        return None
-    device = device_override or cfg.device
-    _, test_aug = get_augmentations(cfg)
-    loader = build_loader(cfg, test_transform=test_aug)
-    loader.build_datasets()
-    _, val_loader, test_loader = loader.build_dataloaders()
-    n_classes = num_classes(loader)
-    model = build_model(cfg, n_classes)
-    checkpoint = torch.load(model_path, map_location=device)
-    model.load_state_dict(checkpoint["model_state_dict"])
-    model.to(device); model.eval()
-    return {"cfg": cfg, "model_path": model_path, "device": device, "model": model,
-            "val_loader": val_loader, "test_loader": test_loader,
-            "names": class_names(loader), "n_classes": n_classes}
 
-@torch.no_grad()
-def extract_tangent_features(model, evaluator, loader) -> Tuple[np.ndarray, np.ndarray]:
-    """Tangent vectors at the origin: projector input after the Euclidean clipping, before expmap0."""
-    hyp = model.projector.projector  # HyperbolicProjector
-    captured = []
-
-    def hook(_module, inputs, _output):
-        x = inputs[0]
-        x_norm = x.norm(dim=-1, keepdim=True).clamp_min(hyp.eps)
-        captured.append((x * torch.clamp(hyp.clip_r / x_norm, max=1.0)).float().cpu())
-
-    handle = model.projector.register_forward_hook(hook)
-    try:
-        _, _, labels = evaluator._collect_results(model, loader)
-    finally:
-        handle.remove()
-
-    feats = torch.cat(captured).numpy()
-    labels = np.asarray(labels)
-    if len(feats) != len(labels):
-        raise RuntimeError(f"{len(feats)} tangent vectors for {len(labels)} labels")
-    return feats, labels
-
-
-def features_path(run):
-    return PLOTS_DIR / run.dataset / run.model / FEATURES_FILE
-
-
-def save_features(path, feats, labels, names):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(path, features=feats, labels=labels, class_names=np.array(names))
-
-
-def load_features(run, device_override=None):
-    path = features_path(run)
-    if path.exists():
-        d = np.load(path)
-        return d["features"], d["labels"], [str(n) for n in d["class_names"]]
-    p = prepare_run(run, device_override)
-    if p is None:
-        return None
-    cfg = p["cfg"]
-    evaluator = Evaluator(device=p["device"], space=Space(cfg.space.name),
-                          training_mode=TrainingMode(cfg.training_mode),
-                          hyp_c=cfg.space.get("curvature", 0.0))
-    feats, labels = extract_tangent_features(p["model"], evaluator, p["test_loader"])
-    save_features(path, feats, labels, p["names"])
-    return feats, labels, p["names"]
-
-def run_evaluation(run: ModelRun, device_override: Optional[str] = None) -> Optional[dict]:
+def prepare_run(run: ModelRun, device_override: Optional[str] = None) -> Optional[dict]:
+    """Config, data loaders and trained model of one run, or None if it cannot be loaded."""
     register_custom_resolvers()
     model_path = run.checkpoint
     if not model_path.exists():
@@ -305,22 +250,117 @@ def run_evaluation(run: ModelRun, device_override: Optional[str] = None) -> Opti
     logger.info(f"[{run.display_name}] config: {config_path}")
 
     device = device_override or cfg.device
-    space = Space(cfg.space.name)
-    training_mode = TrainingMode(cfg.training_mode)
-    curvature = cfg.space.get("curvature", 0.0)  # same fallback as training
 
     # Data: same dataset and label mapping the model was trained with
     _, test_aug = get_augmentations(cfg)
     loader = build_loader(cfg, test_transform=test_aug)
     loader.build_datasets()
     _, val_loader, test_loader = loader.build_dataloaders()
-    names = class_names(loader)
+    n_classes = num_classes(loader)
 
     # Model
-    model = build_model(cfg, num_classes(loader))
+    model = build_model(cfg, n_classes)
     checkpoint = torch.load(model_path, map_location=device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.to(device)
+    model.eval()
+
+    return {"cfg": cfg, "model_path": model_path, "device": device, "model": model,
+            "val_loader": val_loader, "test_loader": test_loader,
+            "names": class_names(loader), "n_classes": n_classes}
+
+
+# ==========================================
+# Tangent and embedding space (hyperbolic models only)
+# ==========================================
+@torch.no_grad()
+def extract_tangent_features(model: torch.nn.Module, evaluator: Evaluator, loader
+                             ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Captured with a forward hook on the projector during the evaluator's own pass.
+
+    tangent     projector input after the Euclidean clipping, i.e. the tangent vector at the
+                origin that expmap0 lifts onto the ball (same steps as HyperbolicProjector.forward)
+    embeddings  projector output, the points on the Poincare ball
+    """
+    hyp = model.projector.projector  # HyperbolicProjector
+    tangent, ball = [], []
+
+    def hook(_module, inputs, output):
+        x = inputs[0]
+        x_norm = x.norm(dim=-1, keepdim=True).clamp_min(hyp.eps)
+        tangent.append((x * torch.clamp(hyp.clip_r / x_norm, max=1.0)).float().cpu())
+        ball.append(output.float().cpu())
+
+    handle = model.projector.register_forward_hook(hook)
+    try:
+        _, _, labels = evaluator._collect_results(model, loader)
+    finally:
+        handle.remove()
+
+    tangent, ball, labels = torch.cat(tangent).numpy(), torch.cat(ball).numpy(), np.asarray(labels)
+    if len(tangent) != len(labels):
+        raise RuntimeError(f"{len(tangent)} tangent vectors for {len(labels)} labels "
+                           f"(is pooling applied after the projector?)")
+    return tangent, ball, labels
+
+
+def projector_curvature(model: torch.nn.Module, fallback: float) -> float:
+    """Curvature the projector actually used (geoopt keeps it in the state dict, so the checkpoint
+    value can differ from cfg.space.curvature)."""
+    try:
+        return float(model.projector.projector.manifold.c)
+    except Exception:
+        return float(fallback)
+
+
+def features_path(run: ModelRun) -> Path:
+    return PLOTS_DIR / run.dataset / run.model / FEATURES_FILE
+
+
+def save_features(path: Path, tangent: np.ndarray, ball: np.ndarray, labels: np.ndarray,
+                  names: List[str], curvature: float):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, tangent=tangent, embeddings=ball, labels=labels,
+                        class_names=np.array(names), curvature=np.array(curvature))
+
+
+def load_features(run: ModelRun, device_override: Optional[str] = None) -> Optional[dict]:
+    """Cached tangent vectors and ball embeddings of the test split (re-extracted if missing or old)."""
+    path = features_path(run)
+    if path.exists():
+        d = np.load(path)
+        if "embeddings" in d:
+            return {"tangent": d["tangent"], "embeddings": d["embeddings"], "labels": d["labels"],
+                    "names": [str(n) for n in d["class_names"]], "curvature": float(d["curvature"])}
+    logger.info(f"[{run.display_name}] no cached features, extracting")
+    p = prepare_run(run, device_override)
+    if p is None:
+        return None
+    cfg = p["cfg"]
+    curvature = cfg.space.get("curvature", 0.0)
+    evaluator = Evaluator(device=p["device"], space=Space(cfg.space.name),
+                          training_mode=TrainingMode(cfg.training_mode), hyp_c=curvature)
+    tangent, ball, labels = extract_tangent_features(p["model"], evaluator, p["test_loader"])
+    curvature = projector_curvature(p["model"], curvature)
+    save_features(path, tangent, ball, labels, p["names"], curvature)
+    return {"tangent": tangent, "embeddings": ball, "labels": labels,
+            "names": p["names"], "curvature": float(curvature)}
+
+
+# ==========================================
+# Evaluation of one run
+# ==========================================
+def run_evaluation(run: ModelRun, device_override: Optional[str] = None) -> Optional[dict]:
+    p = prepare_run(run, device_override)
+    if p is None:
+        return None
+    cfg, model, device = p["cfg"], p["model"], p["device"]
+    val_loader, test_loader, names = p["val_loader"], p["test_loader"], p["names"]
+    model_path = p["model_path"]
+
+    space = Space(cfg.space.name)
+    training_mode = TrainingMode(cfg.training_mode)
+    curvature = cfg.space.get("curvature", 0.0)  # same fallback as training
 
     evaluator = Evaluator(device=device, space=space, training_mode=training_mode, hyp_c=curvature)
     with torch.no_grad():
@@ -334,7 +374,7 @@ def run_evaluation(run: ModelRun, device_override: Optional[str] = None) -> Opti
             results["calibration"] = calibrate(
                 val_logits.numpy(), val_labels.numpy(),
                 results["raw"]["logits"].numpy(), results["raw"]["labels"].numpy(),
-                n_classes=num_classes(loader))
+                n_classes=p["n_classes"])
             cal = results["calibration"]
             logger.info(f"[{run.display_name}] val counts {cal['val_class_counts'].tolist()} | "
                         f"test bal. acc {results['balanced_accuracy']:.3f} -> "
@@ -380,19 +420,19 @@ def run_evaluation(run: ModelRun, device_override: Optional[str] = None) -> Opti
         _safe(f"[{run.display_name}] save confusion matrix", evaluator.save_supervised_metrics,
               results, path=viz_dir / "confusion_matrix.npy")
 
-    results["_class_names"] = names
-
     # Tangent space at the origin (before expmap0), hyperbolic models only
     if space == Space.HYPERBOLIC:
         try:
-            feats, feat_labels = extract_tangent_features(model, evaluator, test_loader)
-            save_features(viz_dir / FEATURES_FILE, feats, feat_labels, names)
+            feats, ball, feat_labels = extract_tangent_features(model, evaluator, test_loader)
+            save_features(viz_dir / FEATURES_FILE, feats, ball, feat_labels, names,
+                          projector_curvature(model, curvature))
             _safe(f"[{run.display_name}] tangent-space plot", visualizer.plot_tangent_embeddings,
                   feats, feat_labels, path=str(viz_dir / "tangent_projection.png"),
                   title="Tangent Space at the Origin (before expmap0)")
         except Exception as e:
             logger.exception(f"[{run.display_name}] tangent features failed: {e}")
 
+    results["_class_names"] = names
     logger.success(f"[{run.display_name}] done")
     return results
 
@@ -482,18 +522,80 @@ def comparison_groups(models: Dict[str, ModelRun]) -> Dict[str, List[str]]:
     return groups
 
 
-def compute_centroids(per_ds):
-    dims = {f.shape[1] for f, _, _ in per_ds.values()}
+# ==========================================
+# Cross-dataset analysis (hyperbolic backbones)
+# ==========================================
+def _expmap0(v: np.ndarray, c: float) -> np.ndarray:
+    n = np.linalg.norm(v, axis=-1, keepdims=True).clip(min=1e-15)
+    return np.tanh(np.sqrt(c) * n) * v / (np.sqrt(c) * n)
+
+
+def _mobius_add(x: np.ndarray, y: np.ndarray, c: float) -> np.ndarray:
+    xy, x2, y2 = (x * y).sum(-1, keepdims=True), (x * x).sum(-1, keepdims=True), (y * y).sum(-1, keepdims=True)
+    return ((1 + 2 * c * xy + c * y2) * x + (1 - c * x2) * y) / (1 + 2 * c * xy + c ** 2 * x2 * y2)
+
+
+def poincare_dist(x: np.ndarray, y: np.ndarray, c: float) -> float:
+    """Geodesic distance on the Poincare ball of curvature -c (same metric as geoopt.PoincareBall)."""
+    z = np.sqrt(c) * np.linalg.norm(_mobius_add(-x, y, c), axis=-1)
+    return float(2 / np.sqrt(c) * np.arctanh(np.clip(z, 0, 1 - 1e-7)))
+
+
+def ball_centroid(points: np.ndarray, curvature: float, max_iter: int = 200, tol: float = 1e-8) -> np.ndarray:
+    """Hyperbolic centroid (Frechet / Karcher mean) of points on the Poincare ball.
+
+    The point m that minimises sum_i d_hyp(m, x_i)^2, found by Riemannian gradient descent
+    m <- exp_m(mean_i log_m(x_i)), started at the Moebius gyromidpoint. On the hyperbolic ball the
+    minimiser is unique and the iteration converges.
+    """
+    x = torch.as_tensor(points, dtype=torch.float64)
+    k = torch.tensor(-curvature, dtype=torch.float64)      # negative curvature = hyperbolic
+    m = _weighted_midpoint(x, k=k, reducedim=[0])          # initialisation
+    for _ in range(max_iter):
+        v = _logmap(m.expand_as(x), x, k).mean(dim=0)      # Riemannian gradient direction
+        m = _expmap(m, v, k)
+        if float(v.norm()) < tol:
+            break
+    return m.numpy()
+
+
+def ball_dist(x: np.ndarray, y: np.ndarray, curvature: float) -> float:
+    k = torch.tensor(-curvature, dtype=torch.float64)
+    return float(_dist(torch.as_tensor(x, dtype=torch.float64), torch.as_tensor(y, dtype=torch.float64), k))
+
+
+def ball_dist0(x: np.ndarray, curvature: float) -> float:
+    k = torch.tensor(-curvature, dtype=torch.float64)
+    return float(_dist0(torch.as_tensor(x, dtype=torch.float64), k))
+
+
+def compute_centroids(per_ds: Dict[str, dict], curvature: float):
+    """Class centroids of the tangent vectors of all datasets, in one common space.
+
+    centroid         mean of the tangent vectors of a class (tangent space at the origin)
+    centre           mean of the per-dataset means (datasets weighted equally) = centre of the PCA plane
+    scale            mean distance of a test sample to the centre (rel_* columns = distance / scale)
+    dist_center      Euclidean distance centroid - centre in the tangent space (full dimension)
+    hyp_dist_origin  hyperbolic distance of expmap0(centroid) to the origin of the ball (= 2 * norm)
+    ball_dist_origin hyperbolic distance of the ball centroid (Frechet mean of the embeddings under the
+                     hyperbolic distance) to the origin
+    mean_hyp_depth   mean hyperbolic distance of the class samples to the origin
+    Returns the table, the tangent centroids, the ball centroids, the PCA points and the scale.
+    """
+    dims = {d["tangent"].shape[1] for d in per_ds.values()}
     if len(dims) != 1:
-        raise ValueError(f"feature dimensions differ: {dims}")
-    center = np.mean([f.mean(axis=0) for f, _, _ in per_ds.values()], axis=0)   # datasets weighted equally
-    all_feats = np.concatenate([f for f, _, _ in per_ds.values()])
-    scale = float(np.linalg.norm(all_feats - center, axis=1).mean())            # mean sample-centre distance
-    _, _, vt = np.linalg.svd(all_feats - center, full_matrices=False)           # PCA around the centre
+        raise ValueError(f"feature dimensions differ between datasets: {dims}")
+
+    center = np.mean([d["tangent"].mean(axis=0) for d in per_ds.values()], axis=0)
+    all_feats = np.concatenate([d["tangent"] for d in per_ds.values()])
+    scale = float(np.linalg.norm(all_feats - center, axis=1).mean())
+    _, _, vt = np.linalg.svd(all_feats - center, full_matrices=False)  # PCA around the centre
     basis = vt[:2].T
-    rows, vectors = [], {}
-    for ds, (feats, labels, names) in per_ds.items():
-        for k, name in enumerate(names):
+
+    rows, vectors, ball_vectors = [], {}, {}
+    for ds, d in per_ds.items():
+        feats, labels, ball = d["tangent"], d["labels"], d["embeddings"]
+        for k, name in enumerate(d["names"]):
             mask = labels == k
             if not mask.any():
                 continue
@@ -501,44 +603,122 @@ def compute_centroids(per_ds):
             c2 = (c - center) @ basis
             label = f"{DS_LABEL.get(ds, ds.upper())}.{name.upper()}"
             vectors[label] = c
+            ball_vectors[label] = ball_centroid(ball[mask], curvature)
             dist = float(np.linalg.norm(c - center))
-            rows.append({"dataset": ds, "cls": name.upper(), "label": label, "n": int(mask.sum()),
-                         "dist_center": dist, "rel_dist_center": dist / scale,
-                         "dist_origin": float(np.linalg.norm(c)),
-                         "spread": float(np.linalg.norm(feats[mask] - c, axis=1).mean()),
-                         "dist_center_2d": float(np.linalg.norm(c2)), "x": float(c2[0]), "y": float(c2[1])})
-    points = {ds: (f - center) @ basis for ds, (f, _, _) in per_ds.items()}
-    return pd.DataFrame(rows), vectors, points, scale
+            rows.append({
+                "dataset": ds, "cls": name.upper(), "label": label, "n": int(mask.sum()),
+                "dist_center": dist, "rel_dist_center": dist / scale,
+                "hyp_dist_origin": poincare_dist(np.zeros_like(c), _expmap0(c, curvature), curvature),
+                "ball_dist_origin": ball_dist0(ball_vectors[label], curvature),
+                "mean_hyp_depth": float(np.mean([ball_dist0(p, curvature) for p in ball[mask]])),
+                "spread": float(np.linalg.norm(feats[mask] - c, axis=1).mean()),
+                "x": float(c2[0]), "y": float(c2[1]),
+            })
+    points = {ds: (d["tangent"] - center) @ basis for ds, d in per_ds.items()}
+    return pd.DataFrame(rows), vectors, ball_vectors, points, scale
 
-def cnv_comparison(group, df, vectors, scale):
+
+def cnv_comparison(group: str, df: pd.DataFrame, vectors: Dict[str, np.ndarray],
+                   ball_vectors: Dict[str, np.ndarray], scale: float, curvature: float) -> pd.DataFrame:
+    """KERMANY.CNV against the nine-class CNV subtypes (and OCTDL.AMD)."""
     if CNV_REFERENCE not in vectors:
+        logger.warning(f"[centroids] {group}: {CNV_REFERENCE} not found")
         return pd.DataFrame()
     idx = df.set_index("label")
-    ref = idx.loc[CNV_REFERENCE]
+    ref_ball = _expmap0(vectors[CNV_REFERENCE], curvature)
     rows = []
     for label in CNV_CLASSES:
         if label not in vectors:
             continue
         r = idx.loc[label]
-        d_ref = float(np.linalg.norm(vectors[label] - vectors[CNV_REFERENCE]))
-        rows.append({"backbone": group, "label": label, "n": int(r["n"]),
-                     "dist_center": r["dist_center"], "rel_dist_center": r["rel_dist_center"],
-                     "diff_vs_kermany_cnv": r["dist_center"] - ref["dist_center"],
-                     "rel_diff_vs_kermany_cnv": r["rel_dist_center"] - ref["rel_dist_center"],
-                     "dist_to_kermany_cnv": d_ref, "rel_dist_to_kermany_cnv": d_ref / scale,
-                     "spread": r["spread"]})
+        rows.append({
+            "backbone": group, "label": label, "n": int(r["n"]),
+            "rel_dist_center": r["rel_dist_center"],
+            "rel_diff_vs_kermany_cnv": r["rel_dist_center"] - idx.loc[CNV_REFERENCE, "rel_dist_center"],
+            "rel_dist_to_kermany_cnv": float(np.linalg.norm(vectors[label] - vectors[CNV_REFERENCE])) / scale,
+            "hyp_dist_origin": r["hyp_dist_origin"],
+            "mean_hyp_depth": r["mean_hyp_depth"],
+            "hyp_dist_to_kermany_cnv": poincare_dist(_expmap0(vectors[label], curvature), ref_ball, curvature),
+            "ball_dist_origin": r["ball_dist_origin"],
+            "ball_dist_to_kermany_cnv": ball_dist(ball_vectors[label], ball_vectors[CNV_REFERENCE], curvature),
+        })
     return pd.DataFrame(rows)
 
-def run_centroid_analysis(runs, device_override=None):
-    groups = {}
+
+def write_markdown_table(df: pd.DataFrame, path: Path, floatfmt: str = ".3f"):
+    """Small markdown table without extra dependencies."""
+    cols = list(df.columns)
+    fmt = lambda v: format(v, floatfmt) if isinstance(v, (float, np.floating)) else str(v)
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    lines += ["| " + " | ".join(fmt(v) for v in row) + " |" for row in df.itertuples(index=False)]
+    path.write_text("\n".join(lines) + "\n")
+
+
+def plot_spaces(viz: Visualizer, per_ds: Dict[str, dict], palette: Dict[str, tuple], curvature: float,
+                out_dir: Path, name: str, df: Optional[pd.DataFrame] = None,
+                ball_vectors: Optional[Dict[str, np.ndarray]] = None,
+                points: Optional[Dict[str, np.ndarray]] = None):
+    """Samples-only and centroid plots of per_ds, in the tangent space (PCA) and the embedding space (disk).
+
+    The centroids in the embedding space are the Frechet means of the ball embeddings. They are added
+    to the UMAP fit, so that they are projected with the same map as the samples.
+    """
+    if df is None or ball_vectors is None or points is None:
+        df, _, ball_vectors, points, _ = compute_centroids(per_ds, curvature)   # PCA fitted on these datasets only
+    labels = {ds: [f"{DS_LABEL.get(ds, ds.upper())}.{d['names'][int(k)].upper()}" for k in d["labels"]]
+              for ds, d in per_ds.items()}
+
+    # Tangent space
+    _safe(f"[centroids] {viz.experiment} / {name} tangent plot", viz.plot_joint_projection,
+          points, labels, palette, path=str(out_dir / "tangent_projection.png"),
+          title=f"Tangent space at the origin (PCA), {name}")
+    _safe(f"[centroids] {viz.experiment} / {name} tangent centroid plot", viz.plot_joint_projection,
+          points, labels, palette, path=str(out_dir / "centroid_projection.png"),
+          title=f"Class centroids in the tangent space (PCA), {name}", centroids=df)
+
+    # Embedding space: samples and centroids in one UMAP fit
+    try:
+        cent_ball = np.stack([ball_vectors[label] for label in df["label"]])
+        ball = np.concatenate([d["embeddings"] for d in per_ds.values()] + [cent_ball])
+        disk = viz.project_to_poincare(viz._prepare_2d_embeddings(ball))
+        sizes = np.cumsum([0] + [len(d["embeddings"]) for d in per_ds.values()])
+        disk_points = {ds: disk[a:b] for ds, a, b in zip(per_ds, sizes[:-1], sizes[1:])}
+        df_disk = df.copy()
+        df_disk["x"], df_disk["y"] = disk[sizes[-1]:, 0], disk[sizes[-1]:, 1]
+
+        viz.plot_joint_projection(disk_points, labels, palette, path=str(out_dir / "embedding_projection.png"),
+                                  title=f"Embedding space (Poincare disk, UMAP), {name}", disk=True)
+        viz.plot_joint_projection(disk_points, labels, palette,
+                                  path=str(out_dir / "centroid_embedding_projection.png"),
+                                  title=f"Class centroids in the embedding space (Poincare disk, UMAP), {name}",
+                                  disk=True, centroids=df_disk)
+    except Exception as ex:
+        logger.exception(f"[centroids] {viz.experiment} / {name} embedding plots failed: {ex}")
+
+
+def run_centroid_analysis(runs: List[ModelRun], device_override: Optional[str] = None):
+    """For each hyperbolic backbone: KERMANY, NINECLASSES and OCTDL test samples in one space.
+
+    Plots per backbone, for all datasets together (centroids/<backbone>/, one marker shape per
+    dataset) and for each dataset alone (centroids/<backbone>/<dataset>/):
+        tangent_projection.png    tangent space at the origin, PCA, samples only
+        embedding_projection.png  Poincare ball embeddings, UMAP to the Poincare disk, samples only
+        centroid_projection.png   tangent space, PCA, samples and class centroids
+        centroid_embedding_projection.png  Poincare disk, samples and class centroids (Frechet means
+                                  on the ball, projected with the same UMAP)
+    Tables: centroids.csv (all classes), cnv_centroid_distances.csv/.md (CNV comparison).
+    """
+    groups: Dict[str, Dict[str, ModelRun]] = {}
     for r in runs:
         if r.geometry != "Hyp" or r.backbone_group is None:  # tangent space only for hyperbolic models
             continue
-        groups.setdefault(r.backbone_group, {}).setdefault(r.dataset, r)
+        groups.setdefault(r.backbone_group, {}).setdefault(r.dataset, r)  # one run per dataset is enough
+
     summary = []
     for group, by_ds in groups.items():
-        if any(d not in by_ds for d in DATASETS):
-            logger.warning(f"[centroids] {group}: not evaluated on all datasets, skipped")
+        missing = [d for d in DATASETS if d not in by_ds]
+        if missing:
+            logger.warning(f"[centroids] {group}: no run evaluated on {missing}, skipped")
             continue
         per_ds = {}
         for ds in DATASETS:
@@ -547,22 +727,38 @@ def run_centroid_analysis(runs, device_override=None):
                 break
             per_ds[ds] = out
         if len(per_ds) != len(DATASETS):
+            logger.warning(f"[centroids] {group}: features missing, skipped")
             continue
-        df, vectors, points, scale = compute_centroids(per_ds)
+
+        curvature = per_ds[DATASETS[0]]["curvature"]
+        df, vectors, ball_vectors, points, scale = compute_centroids(per_ds, curvature)
         out_dir = CENTROID_DIR / group
         out_dir.mkdir(parents=True, exist_ok=True)
-        df.round(4).to_csv(out_dir / "centroids.csv", index=False)
-        cnv = cnv_comparison(group, df, vectors, scale)
+        df.drop(columns=["x", "y"]).round(4).to_csv(out_dir / "centroids.csv", index=False)
+
+        cnv = cnv_comparison(group, df, vectors, ball_vectors, scale, curvature)
         if not cnv.empty:
             cnv.round(4).to_csv(out_dir / "cnv_centroid_distances.csv", index=False)
             summary.append(cnv)
-            logger.info(f"[centroids] {group}\n" + cnv[["label", "n", "rel_dist_center",
-                        "rel_diff_vs_kermany_cnv", "rel_dist_to_kermany_cnv"]].round(3).to_string(index=False))
-        _safe(f"[centroids] {group} plot",
-              Visualizer(space=Space.EUCLIDEAN, experiment=group).plot_centroid_projection,
-              points, df, path=str(out_dir / "centroid_projection.png"), highlight=CNV_CLASSES)
+            logger.info(f"[centroids] {group}\n{cnv.round(3).to_string(index=False)}")
+
+        # One colour per class (one colour family per dataset), shared by all plots of this backbone
+        order = {ds: [f"{DS_LABEL.get(ds, ds.upper())}.{n.upper()}" for n in d["names"]] for ds, d in per_ds.items()}
+        viz = Visualizer(space=Space.HYPERBOLIC, hyp_c=curvature, experiment=group)
+        palette = viz.class_palette(order)
+
+        plot_spaces(viz, per_ds, palette, curvature, out_dir, name="all datasets",
+                    df=df, ball_vectors=ball_vectors, points=points)
+        for ds in per_ds:                                  # one set of plots per dataset, distinct colours
+            plot_spaces(viz, {ds: per_ds[ds]}, viz.distinct_palette(order[ds]), curvature, out_dir / ds,
+                        name=DS_LABEL.get(ds, ds))
+
     if summary:
-        pd.concat(summary, ignore_index=True).round(4).to_csv(CENTROID_DIR / "cnv_centroid_distances.csv", index=False)
+        table = pd.concat(summary, ignore_index=True).round(4)
+        table.to_csv(CENTROID_DIR / "cnv_centroid_distances.csv", index=False)
+        write_markdown_table(table, CENTROID_DIR / "cnv_centroid_distances.md")
+        logger.success(f"[centroids] outputs in {CENTROID_DIR}")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -571,11 +767,13 @@ def main():
                         help="only models with this pretraining dataset (none = SupervisedE2E)")
     parser.add_argument("--models", nargs="+", default=None, help="only model names containing one of these")
     parser.add_argument("--device", default=None, help="override the device saved in each run's config")
-    parser.add_argument("--centroids", action="store_true", help="compare class centroids of the three datasets per backbone")
-    parser.add_argument("--centroids-only", action="store_true", help="only the centroid analysis")
+    parser.add_argument("--centroids", action="store_true",
+                        help="after the evaluation, compare class centroids of the three datasets per backbone")
+    parser.add_argument("--centroids-only", action="store_true",
+                        help="only the centroid analysis (uses cached backbone features when available)")
     args = parser.parse_args()
 
-    def select(runs):
+    def select(runs: List[ModelRun]) -> List[ModelRun]:
         if args.pretrain:
             runs = [r for r in runs if r.pretrain_dataset in args.pretrain]
         if args.models:
@@ -583,7 +781,7 @@ def main():
         return runs
 
     if args.centroids_only:
-        run_centroid_analysis(select(suite_runs(DATASETS)), args.device)
+        run_centroid_analysis(select(suite_runs(DATASETS)), args.device)  # needs all three datasets
         return
 
     runs = select(suite_runs(args.datasets))
@@ -630,7 +828,7 @@ def main():
 
     if args.centroids:
         run_centroid_analysis(select(suite_runs(DATASETS)), args.device)
-        
+
     logger.info(f"Evaluated {len(evaluated)}, skipped {len(skipped)}, failed {len(failed)}. Outputs in {EVAL_DIR}")
     if skipped:
         logger.warning("Skipped (no checkpoint/config): " + ", ".join(skipped))

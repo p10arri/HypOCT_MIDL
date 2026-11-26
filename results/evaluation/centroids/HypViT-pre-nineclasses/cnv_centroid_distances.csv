@@ -1,0 +1,6 @@
+backbone,label,n,rel_dist_center,rel_diff_vs_kermany_cnv,rel_dist_to_kermany_cnv,hyp_dist_origin,mean_hyp_depth,hyp_dist_to_kermany_cnv,ball_dist_origin,ball_dist_to_kermany_cnv
+HypViT-pre-nineclasses,KERMANY.CNV,178,0.4718,0.0,0.0,4.2431,4.5678,0.0,3.7136,0.0
+HypViT-pre-nineclasses,NINECLASSES.CNV1,30,0.5086,0.0368,0.6347,4.0765,4.5678,1.8886,3.4146,1.5434
+HypViT-pre-nineclasses,NINECLASSES.CNV2,25,0.5005,0.0287,0.6426,4.0585,4.5678,1.9085,3.3875,1.564
+HypViT-pre-nineclasses,NINECLASSES.CNV3,83,0.4636,-0.0082,0.6159,4.0212,4.5678,1.8239,3.3257,1.4981
+HypViT-pre-nineclasses,OCTDL.AMD,306,0.5374,0.0656,0.8477,4.2034,4.5678,2.5199,3.6379,2.0821
