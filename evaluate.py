@@ -39,6 +39,8 @@ import pandas as pd
 import torch
 from loguru import logger
 from omegaconf import OmegaConf
+import numpy as np
+
 
 from src.calibration import METHODS as CALIBRATION_METHODS, calibrate
 from src.data.augmentations import get_augmentations
@@ -71,6 +73,12 @@ PLOTS_DIR = EVAL_DIR / "plots"
 K_LIST = [1, 2, 4, 8, 16, 32]
 TABLE_METRICS = ["roc_auc", "balanced_accuracy", "f1_macro", "accuracy",
                  *[f"{m}_{k}" for m in CALIBRATION_METHODS for k in ["balanced_accuracy", "f1_macro", "accuracy"]]]
+
+CENTROID_DIR = EVAL_DIR / "centroids"
+FEATURES_FILE = "tangent_features.npz"
+DS_LABEL = {"nineclasses": "NINECLASSES", "kermany": "KERMANY", "octdl": "OCTDL"}
+CNV_REFERENCE = "KERMANY.CNV"
+CNV_CLASSES = ["KERMANY.CNV", "NINECLASSES.CNV1", "NINECLASSES.CNV2", "NINECLASSES.CNV3", "OCTDL.AMD"]
 # ==========================================
 
 
@@ -100,6 +108,13 @@ class ModelRun:
             return self.family[:3]
         return ""
 
+    @property
+    def backbone_group(self) -> Optional[str]:
+        if self.family in ARCHS:
+            return self.model
+        if self.family == "RETFound":
+            return "RETFound"
+        return None
 
 def parse_experiment(name: str) -> Optional[ModelRun]:
     """Folder name -> ModelRun, or None if the folder is not an evaluable model."""
@@ -197,6 +212,81 @@ def _safe(label: str, fn, *args, **kwargs) -> bool:
         logger.exception(f"{label} failed: {e}")
         return False
 
+def prepare_run(run, device_override=None) -> Optional[dict]:
+    register_custom_resolvers()
+    model_path = run.checkpoint
+    if not model_path.exists():
+        logger.warning(f"[{run.display_name}] checkpoint not found, skipping: {model_path}")
+        return None
+    cfg, config_path = load_run_config(model_path)
+    if cfg is None:
+        logger.error(f"[{run.display_name}] no config.yaml next to {model_path}")
+        return None
+    if cfg.data.dataset != run.dataset:
+        logger.error(f"[{run.display_name}] config says dataset={cfg.data.dataset}, expected {run.dataset}")
+        return None
+    device = device_override or cfg.device
+    _, test_aug = get_augmentations(cfg)
+    loader = build_loader(cfg, test_transform=test_aug)
+    loader.build_datasets()
+    _, val_loader, test_loader = loader.build_dataloaders()
+    n_classes = num_classes(loader)
+    model = build_model(cfg, n_classes)
+    checkpoint = torch.load(model_path, map_location=device)
+    model.load_state_dict(checkpoint["model_state_dict"])
+    model.to(device); model.eval()
+    return {"cfg": cfg, "model_path": model_path, "device": device, "model": model,
+            "val_loader": val_loader, "test_loader": test_loader,
+            "names": class_names(loader), "n_classes": n_classes}
+
+@torch.no_grad()
+def extract_tangent_features(model, evaluator, loader) -> Tuple[np.ndarray, np.ndarray]:
+    """Tangent vectors at the origin: projector input after the Euclidean clipping, before expmap0."""
+    hyp = model.projector.projector  # HyperbolicProjector
+    captured = []
+
+    def hook(_module, inputs, _output):
+        x = inputs[0]
+        x_norm = x.norm(dim=-1, keepdim=True).clamp_min(hyp.eps)
+        captured.append((x * torch.clamp(hyp.clip_r / x_norm, max=1.0)).float().cpu())
+
+    handle = model.projector.register_forward_hook(hook)
+    try:
+        _, _, labels = evaluator._collect_results(model, loader)
+    finally:
+        handle.remove()
+
+    feats = torch.cat(captured).numpy()
+    labels = np.asarray(labels)
+    if len(feats) != len(labels):
+        raise RuntimeError(f"{len(feats)} tangent vectors for {len(labels)} labels")
+    return feats, labels
+
+
+def features_path(run):
+    return PLOTS_DIR / run.dataset / run.model / FEATURES_FILE
+
+
+def save_features(path, feats, labels, names):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, features=feats, labels=labels, class_names=np.array(names))
+
+
+def load_features(run, device_override=None):
+    path = features_path(run)
+    if path.exists():
+        d = np.load(path)
+        return d["features"], d["labels"], [str(n) for n in d["class_names"]]
+    p = prepare_run(run, device_override)
+    if p is None:
+        return None
+    cfg = p["cfg"]
+    evaluator = Evaluator(device=p["device"], space=Space(cfg.space.name),
+                          training_mode=TrainingMode(cfg.training_mode),
+                          hyp_c=cfg.space.get("curvature", 0.0))
+    feats, labels = extract_tangent_features(p["model"], evaluator, p["test_loader"])
+    save_features(path, feats, labels, p["names"])
+    return feats, labels, p["names"]
 
 def run_evaluation(run: ModelRun, device_override: Optional[str] = None) -> Optional[dict]:
     register_custom_resolvers()
@@ -291,6 +381,18 @@ def run_evaluation(run: ModelRun, device_override: Optional[str] = None) -> Opti
               results, path=viz_dir / "confusion_matrix.npy")
 
     results["_class_names"] = names
+
+    # Tangent space at the origin (before expmap0), hyperbolic models only
+    if space == Space.HYPERBOLIC:
+        try:
+            feats, feat_labels = extract_tangent_features(model, evaluator, test_loader)
+            save_features(viz_dir / FEATURES_FILE, feats, feat_labels, names)
+            _safe(f"[{run.display_name}] tangent-space plot", visualizer.plot_tangent_embeddings,
+                  feats, feat_labels, path=str(viz_dir / "tangent_projection.png"),
+                  title="Tangent Space at the Origin (before expmap0)")
+        except Exception as e:
+            logger.exception(f"[{run.display_name}] tangent features failed: {e}")
+
     logger.success(f"[{run.display_name}] done")
     return results
 
@@ -380,6 +482,88 @@ def comparison_groups(models: Dict[str, ModelRun]) -> Dict[str, List[str]]:
     return groups
 
 
+def compute_centroids(per_ds):
+    dims = {f.shape[1] for f, _, _ in per_ds.values()}
+    if len(dims) != 1:
+        raise ValueError(f"feature dimensions differ: {dims}")
+    center = np.mean([f.mean(axis=0) for f, _, _ in per_ds.values()], axis=0)   # datasets weighted equally
+    all_feats = np.concatenate([f for f, _, _ in per_ds.values()])
+    scale = float(np.linalg.norm(all_feats - center, axis=1).mean())            # mean sample-centre distance
+    _, _, vt = np.linalg.svd(all_feats - center, full_matrices=False)           # PCA around the centre
+    basis = vt[:2].T
+    rows, vectors = [], {}
+    for ds, (feats, labels, names) in per_ds.items():
+        for k, name in enumerate(names):
+            mask = labels == k
+            if not mask.any():
+                continue
+            c = feats[mask].mean(axis=0)
+            c2 = (c - center) @ basis
+            label = f"{DS_LABEL.get(ds, ds.upper())}.{name.upper()}"
+            vectors[label] = c
+            dist = float(np.linalg.norm(c - center))
+            rows.append({"dataset": ds, "cls": name.upper(), "label": label, "n": int(mask.sum()),
+                         "dist_center": dist, "rel_dist_center": dist / scale,
+                         "dist_origin": float(np.linalg.norm(c)),
+                         "spread": float(np.linalg.norm(feats[mask] - c, axis=1).mean()),
+                         "dist_center_2d": float(np.linalg.norm(c2)), "x": float(c2[0]), "y": float(c2[1])})
+    points = {ds: (f - center) @ basis for ds, (f, _, _) in per_ds.items()}
+    return pd.DataFrame(rows), vectors, points, scale
+
+def cnv_comparison(group, df, vectors, scale):
+    if CNV_REFERENCE not in vectors:
+        return pd.DataFrame()
+    idx = df.set_index("label")
+    ref = idx.loc[CNV_REFERENCE]
+    rows = []
+    for label in CNV_CLASSES:
+        if label not in vectors:
+            continue
+        r = idx.loc[label]
+        d_ref = float(np.linalg.norm(vectors[label] - vectors[CNV_REFERENCE]))
+        rows.append({"backbone": group, "label": label, "n": int(r["n"]),
+                     "dist_center": r["dist_center"], "rel_dist_center": r["rel_dist_center"],
+                     "diff_vs_kermany_cnv": r["dist_center"] - ref["dist_center"],
+                     "rel_diff_vs_kermany_cnv": r["rel_dist_center"] - ref["rel_dist_center"],
+                     "dist_to_kermany_cnv": d_ref, "rel_dist_to_kermany_cnv": d_ref / scale,
+                     "spread": r["spread"]})
+    return pd.DataFrame(rows)
+
+def run_centroid_analysis(runs, device_override=None):
+    groups = {}
+    for r in runs:
+        if r.geometry != "Hyp" or r.backbone_group is None:  # tangent space only for hyperbolic models
+            continue
+        groups.setdefault(r.backbone_group, {}).setdefault(r.dataset, r)
+    summary = []
+    for group, by_ds in groups.items():
+        if any(d not in by_ds for d in DATASETS):
+            logger.warning(f"[centroids] {group}: not evaluated on all datasets, skipped")
+            continue
+        per_ds = {}
+        for ds in DATASETS:
+            out = load_features(by_ds[ds], device_override)
+            if out is None:
+                break
+            per_ds[ds] = out
+        if len(per_ds) != len(DATASETS):
+            continue
+        df, vectors, points, scale = compute_centroids(per_ds)
+        out_dir = CENTROID_DIR / group
+        out_dir.mkdir(parents=True, exist_ok=True)
+        df.round(4).to_csv(out_dir / "centroids.csv", index=False)
+        cnv = cnv_comparison(group, df, vectors, scale)
+        if not cnv.empty:
+            cnv.round(4).to_csv(out_dir / "cnv_centroid_distances.csv", index=False)
+            summary.append(cnv)
+            logger.info(f"[centroids] {group}\n" + cnv[["label", "n", "rel_dist_center",
+                        "rel_diff_vs_kermany_cnv", "rel_dist_to_kermany_cnv"]].round(3).to_string(index=False))
+        _safe(f"[centroids] {group} plot",
+              Visualizer(space=Space.EUCLIDEAN, experiment=group).plot_centroid_projection,
+              points, df, path=str(out_dir / "centroid_projection.png"), highlight=CNV_CLASSES)
+    if summary:
+        pd.concat(summary, ignore_index=True).round(4).to_csv(CENTROID_DIR / "cnv_centroid_distances.csv", index=False)
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--datasets", nargs="+", default=DATASETS, choices=DATASETS)
@@ -387,13 +571,22 @@ def main():
                         help="only models with this pretraining dataset (none = SupervisedE2E)")
     parser.add_argument("--models", nargs="+", default=None, help="only model names containing one of these")
     parser.add_argument("--device", default=None, help="override the device saved in each run's config")
+    parser.add_argument("--centroids", action="store_true", help="compare class centroids of the three datasets per backbone")
+    parser.add_argument("--centroids-only", action="store_true", help="only the centroid analysis")
     args = parser.parse_args()
 
-    runs = suite_runs(args.datasets)
-    if args.pretrain:
-        runs = [r for r in runs if r.pretrain_dataset in args.pretrain]
-    if args.models:
-        runs = [r for r in runs if any(s in r.model for s in args.models)]
+    def select(runs):
+        if args.pretrain:
+            runs = [r for r in runs if r.pretrain_dataset in args.pretrain]
+        if args.models:
+            runs = [r for r in runs if any(s in r.model for s in args.models)]
+        return runs
+
+    if args.centroids_only:
+        run_centroid_analysis(select(suite_runs(DATASETS)), args.device)
+        return
+
+    runs = select(suite_runs(args.datasets))
 
     pretrain_only, other = unmatched_dirs()
     logger.info(f"Found {len(runs)} models to evaluate in {RESULTS_ROOT}/")
@@ -435,6 +628,9 @@ def main():
 
     write_summary_tables(SUMMARY_CSV)
 
+    if args.centroids:
+        run_centroid_analysis(select(suite_runs(DATASETS)), args.device)
+        
     logger.info(f"Evaluated {len(evaluated)}, skipped {len(skipped)}, failed {len(failed)}. Outputs in {EVAL_DIR}")
     if skipped:
         logger.warning("Skipped (no checkpoint/config): " + ", ".join(skipped))
