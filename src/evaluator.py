@@ -396,7 +396,7 @@ class Evaluator:
             **class_stats,
             **roc_stats,
             **statistical_tests,
-            "raw": {"embs": embs, "labels": labels, "logits": logits}
+            "raw": {"embs": embs, "labels": labels, "logits": logits, "probs": probs_np},
         }
     
     def _collect_results(self, model: nn.Module, dataloader: DataLoader) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:

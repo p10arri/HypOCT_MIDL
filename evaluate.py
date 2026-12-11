@@ -399,6 +399,13 @@ def run_evaluation(run: ModelRun, device_override: Optional[str] = None) -> Opti
     }
     save_results_to_csv(results, metadata, names, SUMMARY_CSV)
 
+    # Per-sample test predictions for the bootstrap (bootstrap_metrics.py)
+    preds_dir = EVAL_DIR / "preds"
+    preds_dir.mkdir(parents=True, exist_ok=True)
+    np.savez(preds_dir / f"{run.model}_{run.dataset}.npz",
+             y_true=results["raw"]["labels"].cpu().numpy(),
+             y_prob=results["raw"]["probs"])
+    
     # Plots
     viz_dir = PLOTS_DIR / run.dataset / run.model
     viz_dir.mkdir(parents=True, exist_ok=True)
